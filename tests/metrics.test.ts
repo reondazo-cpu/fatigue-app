@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeMetrics, hooperIndex, cmjDeviationPct } from '../src/core/metrics';
 import { DEFAULT_SETTINGS } from '../src/core/types';
-import type { Checkin, JumpTest, Session, Store } from '../src/core/types';
+import type { Checkin, Exercise, JumpTest, LiftSet, Session, Store } from '../src/core/types';
 import { addDays } from '../src/core/dates';
 
 function emptyStore(): Store {
@@ -103,5 +103,60 @@ describe('cmjDeviationPct', () => {
 
   it('測定がなければ null', () => {
     expect(cmjDeviationPct([], '2026-08-01')).toBeNull();
+  });
+});
+
+describe('lowerVlBaseline のゲーティング（56日未満は null、それ以降で成立）', () => {
+  const exercises: Exercise[] = [
+    { id: 'sq', name: 'バックスクワット', category: 'quad', isArchived: false },
+  ];
+
+  // rpe を null にして負荷(EWMA/monotony)を常に0に保ち、
+  // 下肢ボリュームの助言だけが観測対象になるようにする。
+  function liftDay(date: string, vl: number): { session: Session; sets: LiftSet[] } {
+    const sessionId = crypto.randomUUID();
+    const session: Session = {
+      id: sessionId, date, type: 'lift_volume', durationMin: 60, rpe: null,
+    };
+    const sets: LiftSet[] = [
+      { id: crypto.randomUUID(), sessionId, exerciseId: 'sq', setIndex: 0, weightKg: vl, reps: 1 },
+    ];
+    return { session, sets };
+  }
+
+  // 最後の7日間だけ大幅にボリュームを増やし（スパイク）、それ以前は一定(steadyVl)にする。
+  function buildStore(totalDays: number, steadyVl: number, spikeVl: number): Store {
+    const first = '2026-01-01';
+    const sessions: Session[] = [];
+    const liftSets: LiftSet[] = [];
+    for (let i = 0; i < totalDays; i++) {
+      const date = addDays(first, i);
+      const vl = i >= totalDays - 7 ? spikeVl : steadyVl;
+      const { session, sets } = liftDay(date, vl);
+      sessions.push(session);
+      liftSets.push(...sets);
+    }
+    return {
+      version: 1, exercises, checkins: [], sessions, liftSets,
+      jumpTests: [], overrides: [], settings: DEFAULT_SETTINGS,
+    };
+  }
+
+  it('記録日数が56日未満なら、下肢ボリュームが急増しても lower_vl_high は出ない', () => {
+    const totalDays = 40; // 経過日数(初日を1日目) = 40 < 56
+    const st = buildStore(totalDays, 100, 5000);
+    const today = addDays('2026-01-01', totalDays - 1);
+    const out = computeMetrics(st, today);
+    const last = out.at(-1)!;
+    expect(last.advice.some((a) => a.key === 'lower_vl_high')).toBe(false);
+  });
+
+  it('記録日数が56日以上になるとベースラインが成立し、急増時に lower_vl_high が出る', () => {
+    const totalDays = 90; // 経過日数(初日を1日目) = 90 >= 56
+    const st = buildStore(totalDays, 100, 5000);
+    const today = addDays('2026-01-01', totalDays - 1);
+    const out = computeMetrics(st, today);
+    const last = out.at(-1)!;
+    expect(last.advice.some((a) => a.key === 'lower_vl_high')).toBe(true);
   });
 });

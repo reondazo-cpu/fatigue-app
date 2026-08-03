@@ -48,6 +48,7 @@ export function cmjDeviationPct(jumpTests: JumpTest[], date: ISODate): number | 
 const MIN_DAYS_FOR_ACWR = 28;
 const Z_WINDOW = 30;
 const MIN_SAMPLES_FOR_Z = 10;
+const MIN_DAYS_FOR_LOWER_VL_BASELINE = 56;
 
 /** 直近 Z_WINDOW 日の値を集める。サンプルが足りなければ null を返す。 */
 function zOf(
@@ -143,7 +144,12 @@ export function computeMetrics(store: Store, today: ISODate): DayMetric[] {
       .reduce((a, d) => a + (lowerVlByDate.get(d) ?? 0), 0);
     const lowerVlHistory = eachDay(addDays(date, -55), date)
       .map((d) => eachDay(addDays(d, -6), d).reduce((a, x) => a + (lowerVlByDate.get(x) ?? 0), 0));
-    const lowerVlBaseline = median(lowerVlHistory);
+    // 56日分の記録が揃うまでは、実記録のない日が0としてベースラインに混ざり
+    // 中央値を不当に低く見せてしまう。ACWR/レディネスと同様に未成熟な期間は
+    // null にして lower_vl_high の誤検知を防ぐ（advice.ts はそのまま null をスキップする）。
+    const lowerVlBaseline = elapsedDaysInclusive >= MIN_DAYS_FOR_LOWER_VL_BASELINE
+      ? median(lowerVlHistory)
+      : null;
 
     const advice = generateAdvice({
       cmjDeviationPct: cmjDev,
