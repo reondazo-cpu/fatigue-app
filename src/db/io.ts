@@ -1,5 +1,5 @@
 import type { Session, Store } from '../core/types';
-import { emptyStore } from './store';
+import { normalizeStore } from './store';
 
 export function exportJson(s: Store): string {
   return JSON.stringify(s, null, 2);
@@ -14,31 +14,21 @@ export function importJson(
   } catch {
     return { ok: false, error: 'ファイルを読み取れません。JSON として壊れています。' };
   }
-  if (typeof parsed !== 'object' || parsed === null || (parsed as Store).version !== 1) {
+
+  const store = normalizeStore(parsed);
+  if (!store) {
     return { ok: false, error: 'BASELINE のエクスポートファイルではありません。' };
   }
 
-  const base = emptyStore();
-  const p = parsed as Partial<Store>;
-  return {
-    ok: true,
-    store: {
-      version: 1,
-      exercises: p.exercises ?? base.exercises,
-      checkins: p.checkins ?? [],
-      sessions: p.sessions ?? [],
-      liftSets: p.liftSets ?? [],
-      jumpTests: p.jumpTests ?? [],
-      overrides: p.overrides ?? [],
-      settings: p.settings ?? base.settings,
-    },
-  };
+  return { ok: true, store };
 }
 
 function csvCell(v: string | number | null | undefined): string {
   if (v === null || v === undefined) return '';
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = String(v);
+  // 数式インジェクション対策: Excel 等が数式として解釈する先頭文字をエスケープする。
+  if (/^[=+\-@]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export function exportSessionsCsv(store: Store): string {
@@ -49,5 +39,6 @@ export function exportSessionsCsv(store: Store): string {
       s.date, s.type, s.durationMin, s.rpe,
       s.jumpBand, s.contactLevel, s.note,
     ].map(csvCell).join(','));
-  return [header, ...rows].join('\n') + '\n';
+  // 先頭に UTF-8 BOM を付ける。付けないと Windows の Excel で日本語が文字化けする。
+  return '﻿' + [header, ...rows].join('\n') + '\n';
 }
