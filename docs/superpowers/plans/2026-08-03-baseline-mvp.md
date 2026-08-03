@@ -2202,7 +2202,7 @@ export function renderChart(
 - [ ] **Step 4: テストが通ることを確認する**
 
 Run: `npm test -- chart`
-Expected: 10 件すべて PASS
+Expected: 9 件すべて PASS
 
 - [ ] **Step 5: 全テストを通す**
 
