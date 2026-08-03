@@ -1592,9 +1592,13 @@ export function computeMetrics(store: Store, today: ISODate): DayMetric[] {
 
     const lowerVl7d = eachDay(addDays(date, -6), date)
       .reduce((a, d) => a + (lowerVlByDate.get(d) ?? 0), 0);
-    const lowerVlHistory = eachDay(addDays(date, -55), date)
-      .map((d) => eachDay(addDays(d, -6), d).reduce((a, x) => a + (lowerVlByDate.get(x) ?? 0), 0));
-    const lowerVlBaseline = median(lowerVlHistory);
+
+    // 56日の窓が記録開始日より前まで届いているあいだは、存在しない日が 0 として
+    // 中央値に混ざり基準が不当に低く出る。成熟するまで基準を出さない。
+    const lowerVlBaseline = recordedDays < 56
+      ? null
+      : median(eachDay(addDays(date, -55), date).map((d) =>
+          eachDay(addDays(d, -6), d).reduce((a, x) => a + (lowerVlByDate.get(x) ?? 0), 0)));
 
     const advice = generateAdvice({
       cmjDeviationPct: cmjDev,
