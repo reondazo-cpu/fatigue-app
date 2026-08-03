@@ -1276,8 +1276,10 @@ const RULES: { key: string; severity: Advice['severity']; test: (i: AdviceInput)
     message: '下肢の週間ボリュームが高水準です。ジャンプ能力の低下に注意してください。',
   },
   {
+    // 帯にする。readiness < 50 だけだと readiness_very_low と同時に該当し、
+    // 「完全休養」と「強度は維持」が並んで矛盾する。
     key: 'readiness_low', severity: 'mid',
-    test: (i) => i.readiness !== null && i.readiness < 50,
+    test: (i) => i.readiness !== null && i.readiness >= 35 && i.readiness < 50,
     message: '強度は維持しつつ、ボリュームを20〜30%削減してください。',
   },
 ];
