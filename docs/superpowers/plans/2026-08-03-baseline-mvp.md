@@ -920,7 +920,7 @@ export function lowerBodyVolume(byCat: Record<ExerciseCategory, number>): number
 - [ ] **Step 4: テストが通ることを確認する**
 
 Run: `npm test -- volume`
-Expected: 6 件すべて PASS
+Expected: 5 件すべて PASS
 
 - [ ] **Step 5: コミット**
 
