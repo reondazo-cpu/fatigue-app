@@ -49,7 +49,7 @@ const RULES: { key: string; severity: Advice['severity']; test: (i: AdviceInput)
   },
   {
     key: 'readiness_low', severity: 'mid',
-    test: (i) => i.readiness !== null && i.readiness < 50,
+    test: (i) => i.readiness !== null && i.readiness >= 35 && i.readiness < 50,
     message: '強度は維持しつつ、ボリュームを20〜30%削減してください。',
   },
 ];

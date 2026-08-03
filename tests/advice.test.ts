@@ -46,10 +46,12 @@ describe('generateAdvice', () => {
 
   it('Monotony 2.0 超で休養日の提案を出す', () => {
     expect(generateAdvice({ ...none, monotony: 2.01 })[0]!.key).toBe('monotony_high');
+    expect(generateAdvice({ ...none, monotony: 2.0 })[0]!.key).toBe('as_planned');
   });
 
   it('筋肉痛 6 以上で下肢ボリュームの削減を提案する', () => {
     expect(generateAdvice({ ...none, soreness: 6 })[0]!.key).toBe('soreness_high');
+    expect(generateAdvice({ ...none, soreness: 5 })[0]!.key).toBe('as_planned');
   });
 
   it('下肢VLが基準比 +30% 超で注意を出す', () => {
@@ -67,5 +69,11 @@ describe('generateAdvice', () => {
   it('すべての文面が断定的な傷害予測を含まない', () => {
     const out = generateAdvice({ ...none, acwr: 2.0 });
     expect(out[0]!.message).not.toMatch(/怪我|傷害|故障/);
+  });
+
+  it('readiness_very_low と readiness_low は排他的（readiness 20 では very_low だけ）', () => {
+    const out = generateAdvice({ ...none, readiness: 20 });
+    expect(out).toHaveLength(1);
+    expect(out[0]!.key).toBe('readiness_very_low');
   });
 });
