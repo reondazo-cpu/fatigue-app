@@ -1490,7 +1490,8 @@ export function cmjDeviationPct(jumpTests: JumpTest[], date: ISODate): number | 
   if (!latest) return null;
   if (diffDays(latest.date, date) > CMJ_CARRY_DAYS) return null;
 
-  const window = cmj.filter((j) => diffDays(j.date, date) < 30);
+  // 評価対象である最新測定値自身はベースラインに含めない。自分と比べても偏差は出ない。
+  const window = cmj.filter((j) => j !== latest && diffDays(j.date, date) < 30);
   const base = median(window.map((j) => j.heightCm));
   if (base === 0) return null;
   return (latest.heightCm / base - 1) * 100;
@@ -1559,7 +1560,9 @@ export function computeMetrics(store: Store, today: ISODate): DayMetric[] {
     chronic = load * LAMBDA_CHRONIC + chronic * (1 - LAMBDA_CHRONIC);
 
     const elapsed = diffDays(first, date);
-    const acwr = elapsed >= MIN_DAYS_FOR_ACWR && chronic > 0 ? acute / chronic : null;
+    // 最古の記録日を1日目として数える。28日分揃うのは diffDays が 27 の日。
+    const recordedDays = elapsed + 1;
+    const acwr = recordedDays >= MIN_DAYS_FOR_ACWR && chronic > 0 ? acute / chronic : null;
 
     const last7 = eachDay(addDays(date, -6), date).map((d) => loadByDate.get(d) ?? 0);
     const mono = elapsed >= 6 ? monotony(last7) : null;
@@ -2924,8 +2927,9 @@ export function renderDashboard(store: Store, today: ISODate): string {
 
   const days = all.slice(-WINDOW_DAYS);
   const last = all.at(-1)!;
-  const elapsed = diffDays(all[0]!.date, today);
-  const daysUntilBaseline = elapsed >= 28 ? null : 28 - elapsed;
+  // metrics.ts と同じ数え方（最古の記録日が1日目）。ここがずれると表示だけ1日食い違う。
+  const recordedDays = diffDays(all[0]!.date, today) + 1;
+  const daysUntilBaseline = recordedDays >= 28 ? null : 28 - recordedDays;
   const todayPending = last.load === 0;
 
   const chart = renderChart(days, { pending: todayPending, daysUntilBaseline });
