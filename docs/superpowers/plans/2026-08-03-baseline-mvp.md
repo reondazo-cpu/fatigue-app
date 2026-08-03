@@ -1063,7 +1063,9 @@ const KEYS = ['hooper', 'sleepHours', 'cmj', 'acwrDeviation', 'monotony'] as con
 
 /**
  * 欠損した項目の重みを、残る項目に「重みの絶対値の比」で配分する。
- * 符号は元の重みのものを保ち、再配分後の絶対値合計は常に 1.00 になる。
+ * 符号は元の重みのものを保ち、再配分後の絶対値合計は **入力の合計に関わらず**
+ * 常に 1.00 になる（設定画面でユーザーが重みを自由に編集できるため、
+ * 入力が 1.00 に揃っていることを前提にしてはならない）。
  */
 export function reallocateWeights(
   w: ReadinessWeights,
@@ -1074,17 +1076,12 @@ export function reallocateWeights(
 
   const presentAbs = present.reduce((a, k) => a + Math.abs(w[k]), 0);
   if (presentAbs === 0) return null;
-  const missingAbs = KEYS.reduce((a, k) => (z[k] === null ? a + Math.abs(w[k]) : a), 0);
 
   const out = {} as ReadinessWeights;
   for (const k of KEYS) {
-    if (z[k] === null) {
-      out[k] = 0;
-    } else {
-      const share = Math.abs(w[k]) / presentAbs;
-      const magnitude = Math.abs(w[k]) + missingAbs * share;
-      out[k] = Math.sign(w[k]) * magnitude;
-    }
+    // 残る項目の絶対値で割ることで、合計は常に 1.00 に正規化される。
+    // 入力が既に合計 1.00 のときは、欠損分を比例配分した結果と一致する。
+    out[k] = z[k] === null ? 0 : (Math.sign(w[k]) * Math.abs(w[k])) / presentAbs;
   }
   return out;
 }
