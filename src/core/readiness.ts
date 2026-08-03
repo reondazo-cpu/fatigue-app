@@ -13,7 +13,8 @@ const KEYS = ['hooper', 'sleepHours', 'cmj', 'acwrDeviation', 'monotony'] as con
 
 /**
  * 欠損した項目の重みを、残る項目に「重みの絶対値の比」で配分する。
- * 符号は元の重みのものを保ち、再配分後の絶対値合計は常に 1.00 になる。
+ * 符号は元の重みのものを保ち、出力の絶対値合計は常に 1.00 になるように正規化する。
+ * この不変性は入力の重みの合計に依存せず、すべての重みセットで成立する。
  */
 export function reallocateWeights(
   w: ReadinessWeights,
@@ -24,15 +25,13 @@ export function reallocateWeights(
 
   const presentAbs = present.reduce((a, k) => a + Math.abs(w[k]), 0);
   if (presentAbs === 0) return null;
-  const missingAbs = KEYS.reduce((a, k) => (z[k] === null ? a + Math.abs(w[k]) : a), 0);
 
   const out = {} as ReadinessWeights;
   for (const k of KEYS) {
     if (z[k] === null) {
       out[k] = 0;
     } else {
-      const share = Math.abs(w[k]) / presentAbs;
-      const magnitude = Math.abs(w[k]) + missingAbs * share;
+      const magnitude = Math.abs(w[k]) / presentAbs;
       out[k] = Math.sign(w[k]) * magnitude;
     }
   }

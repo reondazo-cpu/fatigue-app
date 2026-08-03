@@ -46,6 +46,22 @@ describe('reallocateWeights', () => {
       hooper: null, sleepHours: null, cmj: null, acwrDeviation: null, monotony: null,
     })).toBeNull();
   });
+
+  it('入力の重みの合計が 1.00 でなくても出力は 1.00 になる', () => {
+    // 全デフォルト重みを2倍（合計 2.00）
+    const doubledWeights = {
+      hooper: -0.60,
+      sleepHours: 0.40,
+      cmj: 0.50,
+      acwrDeviation: -0.30,
+      monotony: -0.20,
+    };
+    const out = reallocateWeights(doubledWeights, { ...allPresent, cmj: null })!;
+    expect(absSum(out)).toBeCloseTo(1.0, 10);
+    expect(out.hooper).toBeLessThan(0);
+    expect(out.sleepHours).toBeGreaterThan(0);
+    expect(out.cmj).toBe(0);
+  });
 });
 
 describe('readinessScore', () => {
