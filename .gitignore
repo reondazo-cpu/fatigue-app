@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.vite/
+*.local
+
+# 記録データを誤ってコミットしないための保険。
+# エクスポートした JSON には本人のトレーニング記録が入る。
+*.baseline.json
+data/
+
+.DS_Store
+Thumbs.db

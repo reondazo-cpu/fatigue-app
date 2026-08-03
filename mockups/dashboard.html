@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BASELINE — ダッシュボード モック</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* 鋳鉄とプレート ── 計測室の配色 */
+  :root {
+    --ground:#0F1417; --plate:#171D21; --plate-2:#1E262B; --edge:#262F35;
+    --ink:#E8EDEF; --dim:#8A959C; --faint:#828E95;
+    --red:#E85045; --orange:#EE7B2B; --yellow:#F0C419; --green:#18A45C; --blue:#3D97E0;
+    --bar:#38454D; --bar-today:#2A343A;
+    --font-cond:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+    --font-mono:"IBM Plex Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+    --font-jp:"IBM Plex Sans JP",system-ui,"Yu Gothic UI","Meiryo",sans-serif;
+    --r:3px;
+  }
+  :root[data-theme="light"] {
+    --ground:#E4E8E5; --plate:#F4F7F4; --plate-2:#EAEEEB; --edge:#CBD3CE;
+    --ink:#121A1D; --dim:#5C686E; --faint:#5A6569;
+    --red:#C42A20; --orange:#9E4C0F; --yellow:#7F5E05; --green:#0F7A44; --blue:#14619E;
+    --bar:#B9C3BD; --bar-today:#D4DCD7;
+  }
+
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:var(--ground); color:var(--ink);
+    font-family:var(--font-jp); font-size:16px; line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    display:flex; justify-content:center; padding:24px 16px 64px;
+  }
+  .app { width:100%; max-width:460px; }
+
+  /* ── ヘッダ ── */
+  .top { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:20px; }
+  .wordmark { font-family:var(--font-cond); font-weight:700; font-size:13px;
+    letter-spacing:.22em; text-transform:uppercase; color:var(--dim); }
+  .wordmark b { color:var(--ink); font-weight:700; }
+  .today { font-family:var(--font-mono); font-size:13px; color:var(--dim); letter-spacing:.02em; }
+
+  /* ── 未入力の促し（1行だけ） ── */
+  .nudge {
+    display:flex; align-items:center; gap:10px;
+    font-size:13px; color:var(--ink); background:var(--plate);
+    border:1px solid var(--edge); border-left:2px solid var(--yellow);
+    padding:9px 12px; border-radius:var(--r); margin-bottom:18px;
+  }
+  .nudge .k { font-family:var(--font-mono); font-size:11px; color:var(--yellow); letter-spacing:.06em; }
+
+  /* ── 主役：急性と慢性の開き ── */
+  .datum { background:var(--plate); border:1px solid var(--edge); border-radius:var(--r); overflow:hidden; }
+  .datum-head {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 14px 0;
+  }
+  .datum-title { font-family:var(--font-cond); font-weight:700; font-size:11px;
+    letter-spacing:.14em; text-transform:uppercase; color:var(--faint); }
+  .legend { display:flex; gap:12px; font-family:var(--font-mono); font-size:10px; color:var(--faint); }
+  .legend i { display:inline-block; width:12px; height:0; border-top:2px solid currentColor;
+    vertical-align:middle; margin-right:4px; }
+  .legend .ac { color:var(--ink); }
+  .legend .ch { color:var(--dim); }
+  .legend .ch i { border-top-style:dashed; }
+  svg { display:block; width:100%; height:auto; }
+
+  /* ── 判定バー ── */
+  .verdict {
+    display:flex; align-items:center; gap:10px;
+    padding:11px 14px; border-top:1px solid var(--edge);
+  }
+  .verdict .dot { width:9px; height:9px; border-radius:50%; flex:none; }
+  .verdict .num { font-family:var(--font-mono); font-weight:600; font-size:22px;
+    letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+  .verdict .cap { font-family:var(--font-cond); font-weight:700; font-size:11px;
+    letter-spacing:.14em; text-transform:uppercase; }
+  .verdict .why { margin-left:auto; font-size:12px; color:var(--dim); }
+
+  /* ── 読み取り値 ── */
+  .readouts { display:grid; grid-template-columns:repeat(3,1fr); gap:1px;
+    background:var(--edge); border:1px solid var(--edge); border-top:none;
+    border-radius:0 0 var(--r) var(--r); }
+  .ro { background:var(--plate); padding:11px 12px 12px; }
+  .ro .lab { font-family:var(--font-cond); font-weight:600; font-size:10px;
+    letter-spacing:.13em; text-transform:uppercase; color:var(--faint); display:block; margin-bottom:3px; }
+  .ro .val { font-family:var(--font-mono); font-weight:500; font-size:17px;
+    font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+  .ro .unit { font-size:10px; color:var(--dim); margin-left:2px; letter-spacing:0; }
+  .ro .delta { font-family:var(--font-mono); font-size:10px; color:var(--dim); margin-left:5px; }
+
+  /* ── 推奨（最大2件） ── */
+  .advice { margin-top:20px; }
+  .advice h2 { font-family:var(--font-cond); font-weight:700; font-size:11px;
+    letter-spacing:.14em; text-transform:uppercase; color:var(--faint); margin:0 0 8px; }
+  .adv { padding:11px 13px; background:var(--plate);
+    border:1px solid var(--edge); border-radius:var(--r); margin-bottom:8px; }
+  .adv p { margin:0; font-size:14px; line-height:1.6; }
+  .adv.warn { border-left:2px solid var(--yellow); }
+  .adv.calm { border-left:2px solid var(--green); }
+
+  /* ── 行動 ── */
+  .actions { display:grid; gap:9px; margin-top:22px; }
+  .btn {
+    font-family:var(--font-jp); font-size:15px; font-weight:500; color:var(--ink);
+    background:var(--plate-2); border:1px solid var(--edge); border-radius:var(--r);
+    padding:15px 16px; text-align:left; cursor:pointer; width:100%;
+    display:flex; align-items:center; gap:11px; transition:border-color .12s, background .12s;
+  }
+  .btn:hover { border-color:var(--faint); }
+  .btn:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .btn .mk { font-family:var(--font-mono); font-size:13px; color:var(--faint); width:14px; }
+  .btn.done { color:var(--dim); }
+  .btn.done .mk { color:var(--green); }
+  .btn.primary { background:var(--ink); color:var(--ground); border-color:var(--ink); font-weight:600; }
+  .btn.primary .mk { color:var(--ground); opacity:.55; }
+
+  .foot { margin-top:26px; font-size:11px; color:var(--faint); line-height:1.7; }
+  .foot a { color:var(--dim); }
+
+  .themer { position:fixed; top:12px; right:12px; font-family:var(--font-mono); font-size:11px;
+    background:var(--plate); color:var(--dim); border:1px solid var(--edge);
+    border-radius:var(--r); padding:6px 10px; cursor:pointer; letter-spacing:.06em; }
+  .themer:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+
+  /* ── 動き：一度だけ、計器の針が落ち着くように ── */
+  @keyframes rise { from { transform:scaleY(0); } to { transform:scaleY(1); } }
+  @keyframes draw { from { stroke-dashoffset:var(--len); } to { stroke-dashoffset:0; } }
+  @keyframes fade { from { opacity:0; } to { opacity:1; } }
+  @keyframes settle {
+    0% { transform:translateY(14px); opacity:0; }
+    60% { transform:translateY(-3px); opacity:1; }
+    100% { transform:translateY(0); opacity:1; }
+  }
+  .bar { transform-origin:bottom; animation:rise .42s cubic-bezier(.2,.8,.3,1) backwards; }
+  .line { animation:draw .9s cubic-bezier(.4,0,.2,1) .25s backwards; }
+  .gap { animation:fade .5s ease .75s backwards; }
+  .mark { animation:settle .5s cubic-bezier(.2,1.3,.4,1) .95s backwards; }
+  @media (prefers-reduced-motion:reduce) {
+    .bar,.line,.gap,.mark { animation:none; }
+  }
+  @media (max-width:380px) {
+    .readouts { grid-template-columns:1fr 1fr; }
+    .ro:last-child { grid-column:1/-1; }
+  }
+</style>
+</head>
+<body>
+<button class="themer" id="themer">LIGHT</button>
+
+<div class="app">
+
+  <div class="top">
+    <span class="wordmark"><b>BASELINE</b> / 基準線</span>
+    <span class="today" id="dateline">8/3 <span style="color:var(--faint)">月</span></span>
+  </div>
+
+  <div class="nudge">
+    <span class="k">未入力</span>
+    <span>昨夜のバスケ練習の RPE がまだです</span>
+  </div>
+
+  <section class="datum" aria-label="直近28日の負荷と急性・慢性負荷">
+    <div class="datum-head">
+      <span class="datum-title">直近28日 / 負荷</span>
+      <span class="legend">
+        <span class="ac"><i></i>急性 7日</span>
+        <span class="ch"><i></i>慢性 28日</span>
+      </span>
+    </div>
+    <div id="chart"></div>
+
+    <div class="verdict">
+      <span class="dot" id="v-dot"></span>
+      <span class="num" id="v-num">1.18</span>
+      <span class="cap" id="v-cap">適正</span>
+      <span class="why">2本の線の開き = ACWR</span>
+    </div>
+
+    <div class="readouts">
+      <div class="ro">
+        <span class="lab">レディネス</span>
+        <span class="val">72<span class="unit">/100</span></span>
+      </div>
+      <div class="ro">
+        <span class="lab">7日負荷</span>
+        <span class="val" id="w7">2,340<span class="unit"> AU</span></span>
+        <span class="delta" id="w7d">+8%</span>
+      </div>
+      <div class="ro">
+        <span class="lab">睡眠 / 筋肉痛</span>
+        <span class="val">6.5<span class="unit">h</span> · 3<span class="unit">/7</span></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="advice">
+    <h2>今日の推奨</h2>
+    <div class="adv calm">
+      <p>予定通り実施可。強度・ボリュームとも計画のままで問題ありません。</p>
+    </div>
+    <div class="adv warn">
+      <p>下肢の7日ボリュームが基準比 +34%。ジャンプ能力が落ちやすい水準なので、明日のプライオは様子を見てください。</p>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn done"><span class="mk">✓</span>朝チェックイン 済み<span style="margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--faint)">6:42</span></button>
+    <button class="btn primary"><span class="mk">+</span>セッションを記録</button>
+  </div>
+
+  <p class="foot">
+    ACWR は傷害を予測する指標ではなく、負荷の変化率を見るための指標です。<br>
+    本アプリの表示は医療的助言ではありません。
+  </p>
+
+</div>
+
+<script>
+(function(){
+  // ── サンプルデータ：27日分の実績 + 今日（未記録）
+  var loads = [
+    620,396,  0,720,440,900,  0,
+    600,420,  0,700,  0,880,300,
+    650,430,  0,760,460,950,  0,
+    700,480,300,800,500,1020,  0
+  ];
+  var done = loads.slice(0, 27);
+
+  // ── EWMA（仕様書 3.4）。過去の履歴があるものとして初期値を与える
+  var seed = done.slice(0,7).reduce(function(a,b){return a+b;},0)/7;
+  var a = seed, c = seed, A = [], C = [];
+  done.forEach(function(L){
+    a = L*0.25  + a*0.75;
+    c = L*0.069 + c*0.931;
+    A.push(a); C.push(c);
+  });
+  var acwr = a / c;
+
+  var band = acwr < 0.8  ? {c:'--blue',   t:'負荷不足'}
+           : acwr <= 1.3 ? {c:'--green',  t:'適正'}
+           : acwr <= 1.5 ? {c:'--yellow', t:'増加が速い'}
+           :               {c:'--red',    t:'過負荷リスク'};
+  var col = getComputedStyle(document.documentElement).getPropertyValue(band.c).trim();
+
+  document.getElementById('v-num').textContent = acwr.toFixed(2);
+  document.getElementById('v-cap').textContent = band.t;
+  document.getElementById('v-cap').style.color = 'var('+band.c+')';
+  document.getElementById('v-dot').style.background = 'var('+band.c+')';
+
+  var w7  = done.slice(-7).reduce(function(x,y){return x+y;},0);
+  var w7p = done.slice(-14,-7).reduce(function(x,y){return x+y;},0);
+  document.getElementById('w7').innerHTML = w7.toLocaleString()+'<span class="unit"> AU</span>';
+  var d = Math.round((w7/w7p-1)*100);
+  document.getElementById('w7d').textContent = (d>=0?'+':'')+d+'%';
+
+  // ── 描画：上段 = 急性と慢性の開き（専用スケール） / 下段 = 日次負荷の棒
+  var W=700, H=330, PL=14, PR=14;
+  var lineT=18, lineB=190;
+  var barT=220, barB=290;
+  var n=loads.length, iw=(W-PL-PR)/n, bw=iw*0.56;
+  var cx=function(i){ return PL+iw*i+iw/2; };
+
+  // 縦軸は 0 起点。慢性線の高さに対する開きの比率が、そのまま ACWR−1 になる
+  var lMax=Math.max(Math.max.apply(null,A), Math.max.apply(null,C))*1.08;
+  var yl=function(v){ return lineB-(lineB-lineT)*(v/lMax); };
+  var bMax=Math.max.apply(null,loads)*1.08;
+  var yb=function(v){ return barB-(barB-barT)*(v/bMax); };
+
+  var mono='IBM Plex Mono, monospace';
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="急性負荷と慢性負荷の推移。ACWR '+acwr.toFixed(2)+'、'+band.t+'">';
+
+  // 上段：開きを状態色で塗る
+  var pa=[], pc=[];
+  A.forEach(function(v,i){ pa.push(cx(i).toFixed(1)+','+yl(v).toFixed(1)); });
+  C.forEach(function(v,i){ pc.push(cx(i).toFixed(1)+','+yl(v).toFixed(1)); });
+  s+='<path class="gap" d="M'+pa.join(' L')+' L'+pc.slice().reverse().join(' L')+' Z" fill="'+col+'" opacity=".2"/>';
+  s+='<polyline class="line" points="'+pc.join(' ')+'" fill="none" stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="5 4" style="--len:'+W+'px"/>';
+  s+='<polyline class="line" points="'+pa.join(' ')+'" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" style="--len:'+W+'px"/>';
+
+  // 今日はまだ未記録 ── 線を破線で保留する
+  s+='<line class="line" x1="'+cx(26).toFixed(1)+'" y1="'+yl(A[26]).toFixed(1)+'" x2="'+cx(27).toFixed(1)+'" y2="'+yl(A[26]).toFixed(1)+'" stroke="var(--ink)" stroke-width="2.2" stroke-dasharray="2 4" stroke-linecap="round" opacity=".35"/>';
+
+  // 現在地
+  s+='<g class="mark">';
+  s+='<circle cx="'+cx(26).toFixed(1)+'" cy="'+yl(A[26]).toFixed(1)+'" r="8" fill="'+col+'" opacity=".2"/>';
+  s+='<circle cx="'+cx(26).toFixed(1)+'" cy="'+yl(A[26]).toFixed(1)+'" r="3.6" fill="'+col+'" stroke="var(--plate)" stroke-width="1.6"/>';
+  s+='</g>';
+
+  // 下段：日次負荷
+  s+='<text x="'+PL+'" y="'+(barT-9)+'" fill="var(--faint)" font-family="'+mono+'" font-size="9.5" letter-spacing=".1em">日次負荷 AU</text>';
+  loads.forEach(function(v,i){
+    var d=' style="animation-delay:'+(i*11)+'ms"';
+    if(i===n-1){
+      s+='<rect class="bar" x="'+(cx(i)-bw/2).toFixed(1)+'" y="'+(barB-15)+'" width="'+bw.toFixed(1)+'" height="15" rx="1" fill="none" stroke="var(--bar-today)" stroke-dasharray="2 2"'+d+'/>';
+    } else if(v>0){
+      s+='<rect class="bar" x="'+(cx(i)-bw/2).toFixed(1)+'" y="'+yb(v).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(barB-yb(v)).toFixed(1)+'" rx="1" fill="var(--bar)"'+d+'/>';
+    } else {
+      s+='<rect class="bar" x="'+(cx(i)-bw/2).toFixed(1)+'" y="'+(barB-2)+'" width="'+bw.toFixed(1)+'" height="2" fill="var(--bar)" opacity=".5"'+d+'/>';
+    }
+  });
+
+  // 目盛
+  s+='<line x1="'+PL+'" y1="'+barB+'" x2="'+(W-PR)+'" y2="'+barB+'" stroke="var(--edge)" stroke-width="1"/>';
+  s+='<text x="'+PL+'" y="'+(H-8)+'" fill="var(--faint)" font-family="'+mono+'" font-size="10" letter-spacing=".04em">4週前</text>';
+  s+='<text x="'+(W-PR)+'" y="'+(H-8)+'" text-anchor="end" fill="var(--faint)" font-family="'+mono+'" font-size="10" letter-spacing=".04em">今日</text>';
+  s+='</svg>';
+
+  document.getElementById('chart').innerHTML=s;
+
+  // テーマ切替（モック確認用）
+  var t=document.getElementById('themer');
+  t.addEventListener('click',function(){
+    var cur=document.documentElement.getAttribute('data-theme');
+    var next=cur==='dark'?'light':'dark';
+    document.documentElement.setAttribute('data-theme',next);
+    t.textContent=next==='dark'?'LIGHT':'DARK';
+    location.hash=next;
+    location.reload();
+  });
+  if(location.hash==='#light'){
+    document.documentElement.setAttribute('data-theme','light');
+    t.textContent='DARK';
+  }
+})();
+</script>
+</body>
+</html>
