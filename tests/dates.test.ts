@@ -24,6 +24,10 @@ describe('dates', () => {
     expect(eachDay('2026-08-03', '2026-08-03')).toEqual(['2026-08-03']);
   });
 
+  it('eachDay は逆順の範囲で空配列を返す', () => {
+    expect(eachDay('2026-08-04', '2026-08-01')).toEqual([]);
+  });
+
   it('toISODate はローカル日付を返す（UTC に寄せない）', () => {
     const d = new Date(2026, 7, 3, 23, 30); // ローカルの 8/3 23:30
     expect(toISODate(d)).toBe('2026-08-03');
