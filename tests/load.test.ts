@@ -31,6 +31,19 @@ describe('sessionLoad', () => {
     expect(Number.isFinite(load)).toBe(true);
     expect(load).toBe(1.0 * 8 * 40);
   });
+
+  it('rpe が非数値（NaN/Infinity）でも NaN を返さず 0 として扱う（公開関数として単体で成立させる）', () => {
+    // normalizeStore を経由しない呼び出し（直接構築された Session 等）でも
+    // sessionLoad 単体で有限数を保証する。rpe: number | null が正しい型だが、
+    // 実行時に NaN や Infinity が紛れ込んでも安全に倒す。
+    expect(sessionLoad(s({ rpe: NaN, durationMin: 90 }), k)).toBe(0);
+    expect(sessionLoad(s({ rpe: Infinity, durationMin: 90 }), k)).toBe(0);
+  });
+
+  it('durationMin が非数値（NaN/Infinity）でも NaN を返さず 0 として扱う', () => {
+    expect(sessionLoad(s({ rpe: 6, durationMin: NaN }), k)).toBe(0);
+    expect(sessionLoad(s({ rpe: 6, durationMin: Infinity }), k)).toBe(0);
+  });
 });
 
 describe('dailyLoadSeries', () => {
