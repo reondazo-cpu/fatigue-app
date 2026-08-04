@@ -3130,7 +3130,7 @@ Run: `npm run dev`
 const s = JSON.parse(localStorage.getItem('baseline.v1'));
 const iso = n => new Date(Date.now() - n*86400000).toISOString().slice(0,10);
 s.sessions = Array.from({length:28},(_,i)=>({
-  id:newId(), date:iso(27-i), type:'basketball',
+  id:crypto.randomUUID(), date:iso(27-i), type:'basketball',
   durationMin: i%3===0?0:90, rpe: i%3===0?null:6,
 })).filter(x=>x.durationMin>0);
 localStorage.setItem('baseline.v1', JSON.stringify(s));
