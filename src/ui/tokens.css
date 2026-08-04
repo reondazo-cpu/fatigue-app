@@ -1,0 +1,82 @@
+:root {
+  --ground:#0F1417; --plate:#171D21; --plate-2:#1E262B; --edge:#262F35;
+  --ink:#E8EDEF; --dim:#8A959C; --faint:#828E95;
+  --blue:#3D97E0; --green:#18A45C; --yellow:#F0C419; --orange:#EE7B2B; --red:#E85045;
+  --bar:#38454D; --bar-today:#2A343A;
+
+  --font-cond:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --font-jp:"IBM Plex Sans JP",system-ui,"Yu Gothic UI","Meiryo",sans-serif;
+
+  --r:3px;
+  --z-content:0; --z-header:10; --z-nav:20; --z-scrim:30; --z-sheet:40; --z-toast:60;
+  --nav-h:58px;
+}
+
+:root[data-theme="light"] {
+  --ground:#E4E8E5; --plate:#F4F7F4; --plate-2:#EAEEEB; --edge:#CBD3CE;
+  --ink:#121A1D; --dim:#5C686E; --faint:#5A6569;
+  --blue:#14619E; --green:#0F7A44; --yellow:#7F5E05; --orange:#9E4C0F; --red:#C42A20;
+  --bar:#B9C3BD; --bar-today:#D4DCD7;
+}
+
+* { box-sizing:border-box; }
+
+body {
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:var(--font-jp); font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  /* 下タブに隠れないよう、コンテンツ側に余白を確保する */
+  padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));
+}
+
+.num { font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+.label {
+  font-family:var(--font-cond); font-weight:700; font-size:11px;
+  letter-spacing:.14em; text-transform:uppercase; color:var(--faint);
+}
+
+button, input, select { font-family:inherit; font-size:16px; }
+button { cursor:pointer; touch-action:manipulation; }
+:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+
+/* タッチ目標の最低寸法 */
+.tap { min-height:44px; min-width:44px; }
+
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after {
+    animation-duration:.001ms !important; animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+  }
+}
+
+/* ---- nav.ts 用（下タブ）: nav.css は作らず、ここに集約する ---- */
+.nav {
+  position:fixed; left:0; right:0; bottom:0; z-index:var(--z-nav);
+  display:grid; grid-template-columns:repeat(5,1fr);
+  background:var(--plate); border-top:1px solid var(--edge);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.nav-item {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:3px; padding:8px 0 9px; text-decoration:none;
+  color:var(--dim); font-size:11px; position:relative;
+}
+.nav-item svg { width:22px; height:22px; }
+.nav-item.on { color:var(--ink); font-weight:600; }
+.nav-item.on::before {
+  content:""; position:absolute; top:0; left:22%; right:22%;
+  height:2px; background:var(--ink);
+}
+
+/* ---- toast.ts 用 ---- */
+#toast {
+  position:fixed; z-index:var(--z-toast);
+  left:50%; transform:translateX(-50%);
+  bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px);
+  background:var(--plate-2); color:var(--ink);
+  border:1px solid var(--edge); border-radius:var(--r);
+  padding:11px 16px; font-size:14px; max-width:90vw;
+  opacity:0; pointer-events:none; transition:opacity .18s ease;
+}
+#toast.on { opacity:1; }
