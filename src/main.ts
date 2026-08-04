@@ -2,7 +2,13 @@ import './ui/tokens.css';
 import { currentRoute, onRouteChange } from './ui/router';
 import type { Route } from './ui/router';
 import { renderNav } from './ui/nav';
-import { loadStore } from './db/store';
+import { loadStore, setSaveErrorHandler } from './db/store';
+import { showToast } from './ui/toast';
+
+// 保存失敗（容量超過、プライベートブラウジングでの拒否等）をここで一度だけ
+// 配線しておく。これにより、戻り値を確認していない saveStore の呼び出しが
+// あっても失敗が黙って消えず、必ずトーストで気づける。
+setSaveErrorHandler(showToast);
 
 const app = document.getElementById('app')!;
 const store = loadStore(localStorage);

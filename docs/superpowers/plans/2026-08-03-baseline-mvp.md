@@ -818,6 +818,7 @@ git commit -m "feat: Monotony と Strain"
 import { describe, it, expect } from 'vitest';
 import { volumeLoad, estimated1RM, volumeByCategory, lowerBodyVolume } from '../src/core/volume';
 import type { Exercise, LiftSet } from '../src/core/types';
+import { newId } from '../src/core/id';
 
 const exercises: Exercise[] = [
   { id: 'sq', name: 'バックスクワット', category: 'quad', isArchived: false },
@@ -827,7 +828,7 @@ const exercises: Exercise[] = [
 ];
 
 function set(exerciseId: string, weightKg: number, reps: number): LiftSet {
-  return { id: crypto.randomUUID(), sessionId: 's1', exerciseId, setIndex: 0, weightKg, reps };
+  return { id: newId(), sessionId: 's1', exerciseId, setIndex: 0, weightKg, reps };
 }
 
 describe('volumeLoad', () => {
@@ -1335,6 +1336,7 @@ import { computeMetrics, hooperIndex, cmjDeviationPct } from '../src/core/metric
 import { DEFAULT_SETTINGS } from '../src/core/types';
 import type { Checkin, JumpTest, Session, Store } from '../src/core/types';
 import { addDays } from '../src/core/dates';
+import { newId } from '../src/core/id';
 
 function emptyStore(): Store {
   return {
@@ -1344,12 +1346,12 @@ function emptyStore(): Store {
 }
 
 function session(date: string, rpe: number, min: number): Session {
-  return { id: crypto.randomUUID(), date, type: 'basketball', durationMin: min, rpe };
+  return { id: newId(), date, type: 'basketball', durationMin: min, rpe };
 }
 
 function checkin(date: string, v: 1|2|3|4|5|6|7, hours = 7): Checkin {
   return {
-    id: crypto.randomUUID(), date,
+    id: newId(), date,
     sleepQuality: v, stress: v, soreness: v, fatigue: v,
     sleepHours: hours, createdAt: `${date}T07:00:00`,
   };
@@ -1420,7 +1422,7 @@ describe('computeMetrics', () => {
 
 describe('cmjDeviationPct', () => {
   const jt = (date: string, cm: number): JumpTest =>
-    ({ id: crypto.randomUUID(), date, type: 'cmj', heightCm: cm });
+    ({ id: newId(), date, type: 'cmj', heightCm: cm });
 
   it('直近30日の中央値からの変化率を返す', () => {
     const tests = [jt('2026-07-10', 60), jt('2026-07-20', 60), jt('2026-07-30', 54)];
@@ -1762,6 +1764,7 @@ export const PRESET_EXERCISES: Omit<Exercise, 'id'>[] = [
 ```ts
 import { DEFAULT_SETTINGS } from '../core/types';
 import type { Store } from '../core/types';
+import { newId } from '../core/id';
 import { PRESET_EXERCISES } from './presets';
 
 export const STORAGE_KEY = 'baseline.v1';
@@ -1769,7 +1772,7 @@ export const STORAGE_KEY = 'baseline.v1';
 export function emptyStore(): Store {
   return {
     version: 1,
-    exercises: PRESET_EXERCISES.map((e) => ({ ...e, id: crypto.randomUUID() })),
+    exercises: PRESET_EXERCISES.map((e) => ({ ...e, id: newId() })),
     checkins: [], sessions: [], liftSets: [], jumpTests: [], overrides: [],
     settings: structuredClone(DEFAULT_SETTINGS),
   };
@@ -2484,6 +2487,7 @@ git commit -m "feat: UI シェル（トークン、ハッシュルーティン�
 
 ```ts
 import type { ISODate, Score7, Store } from '../core/types';
+import { newId } from '../core/id';
 import { saveStore } from '../db/store';
 import { showToast } from './toast';
 
@@ -2568,7 +2572,7 @@ export function bindCheckin(
 
     const read = (k: string) => Number(form.querySelector<HTMLInputElement>(`#ci-${k}`)!.value) as Score7;
     const next = {
-      id: store.checkins.find((c) => c.date === date)?.id ?? crypto.randomUUID(),
+      id: store.checkins.find((c) => c.date === date)?.id ?? newId(),
       date,
       sleepQuality: read('sleepQuality'), stress: read('stress'),
       soreness: read('soreness'), fatigue: read('fatigue'),
@@ -2711,6 +2715,7 @@ export { RPE_LABELS };
 
 ```ts
 import type { ISODate, LiftSet, Session, SessionType, Store } from '../core/types';
+import { newId } from '../core/id';
 import { saveStore } from '../db/store';
 import { showToast } from './toast';
 import { renderRpeGrid, RPE_LABELS } from './rpe';
@@ -2777,7 +2782,7 @@ export function saveSession(store: Store, form: HTMLFormElement): Session {
   const rpeRaw = fd.get('rpe');
   const rpe = rpeRaw === null ? null : Number(rpeRaw);
   const session: Session = {
-    id: crypto.randomUUID(),
+    id: newId(),
     date: form.dataset.date!,
     type: form.dataset.type as SessionType,
     durationMin: Number(form.querySelector<HTMLInputElement>('#s-min')!.value),
@@ -3125,7 +3130,7 @@ Run: `npm run dev`
 const s = JSON.parse(localStorage.getItem('baseline.v1'));
 const iso = n => new Date(Date.now() - n*86400000).toISOString().slice(0,10);
 s.sessions = Array.from({length:28},(_,i)=>({
-  id:crypto.randomUUID(), date:iso(27-i), type:'basketball',
+  id:newId(), date:iso(27-i), type:'basketball',
   durationMin: i%3===0?0:90, rpe: i%3===0?null:6,
 })).filter(x=>x.durationMin>0);
 localStorage.setItem('baseline.v1', JSON.stringify(s));

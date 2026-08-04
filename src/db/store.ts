@@ -3,6 +3,7 @@ import type {
   Checkin, Exercise, ExerciseCategory, ISODate, JumpTest, LiftSet, Override,
   ReadinessWeights, Score7, Session, SessionType, Settings, Store,
 } from '../core/types';
+import { newId } from '../core/id';
 import { PRESET_EXERCISES } from './presets';
 
 export const STORAGE_KEY = 'baseline.v1';
@@ -10,7 +11,7 @@ export const STORAGE_KEY = 'baseline.v1';
 export function emptyStore(): Store {
   return {
     version: 1,
-    exercises: PRESET_EXERCISES.map((e) => ({ ...e, id: crypto.randomUUID() })),
+    exercises: PRESET_EXERCISES.map((e) => ({ ...e, id: newId() })),
     checkins: [], sessions: [], liftSets: [], jumpTests: [], overrides: [],
     settings: structuredClone(DEFAULT_SETTINGS),
   };
@@ -256,7 +257,7 @@ export function normalizeStore(input: unknown, drops: DropCounts = emptyDropCoun
 
   const exercises = Array.isArray(p.exercises)
     ? sanitizeExercises(p.exercises, drops)
-    : PRESET_EXERCISES.map((e) => ({ ...e, id: crypto.randomUUID() }));
+    : PRESET_EXERCISES.map((e) => ({ ...e, id: newId() }));
 
   const checkins = sanitizeCheckins(p.checkins, drops);
   const sessions = sanitizeSessions(p.sessions, drops);
@@ -324,6 +325,63 @@ export function loadStore(storage: Storage): Store {
   return normalizeStore(parsed) ?? emptyStore();
 }
 
-export function saveStore(storage: Storage, s: Store): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(s));
+export type SaveResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * 保存失敗を画面に必ず届けるためのモジュールレベルの配線。
+ * saveStore の呼び出し元は8箇所あり、そのすべてが戻り値を毎回チェックする
+ * とは限らない。ハンドラを1箇所（main.ts）で登録しておけば、戻り値を
+ * 無視している既存・将来の呼び出しでも失敗がトーストなどで通知される。
+ */
+let saveErrorHandler: ((message: string) => void) | null = null;
+
+export function setSaveErrorHandler(fn: ((message: string) => void) | null): void {
+  saveErrorHandler = fn;
+}
+
+/**
+ * setItem が投げるエラーのうち、保存容量超過に起因するものかを判定する。
+ * ブラウザ実装によって形が異なる（DOMException の name が
+ * "QuotaExceededError" のことも Firefox の古い実装で
+ * "NS_ERROR_DOM_QUOTA_REACHED" のこともある、code が 22 や 1014 のことも
+ * ある）ため、name と code の両方を見る。DOMException である必要はなく、
+ * 同じ形（name/code プロパティ）を持つオブジェクトであれば判定できるように
+ * isRecord で緩く受ける（テスト用のスタブ実装も判定できるようにするため）。
+ */
+function isQuotaExceeded(e: unknown): boolean {
+  if (!isRecord(e)) return false;
+  const name = e.name;
+  const code = e.code;
+  return (
+    name === 'QuotaExceededError' ||
+    name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    code === 22 ||
+    code === 1014
+  );
+}
+
+/**
+ * localStorage への保存を試みる。このアプリは localStorage が唯一の
+ * 保存先であるため、失敗（容量超過、プライベートブラウジングでの拒否等）
+ * を呼び出し元へ例外として投げるのではなく、SaveResult として返す。
+ * 例外のまま投げると、呼び出し元が try/catch していない限り「保存できて
+ * いないのに気づけない」まま処理が続いてしまい、記録が失われる。
+ */
+export function saveStore(storage: Storage, s: Store): SaveResult {
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(s));
+    return { ok: true };
+  } catch (e: unknown) {
+    const error = isQuotaExceeded(e)
+      ? '保存容量がいっぱいです。設定画面から古いデータを書き出して整理してください。'
+      : '保存に失敗しました。しばらくしてからもう一度お試しください。';
+    if (saveErrorHandler) {
+      try {
+        saveErrorHandler(error);
+      } catch {
+        // ハンドラ自体が例外を投げても saveStore を落とさない。
+      }
+    }
+    return { ok: false, error };
+  }
 }

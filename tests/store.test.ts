@@ -1,8 +1,46 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { STORAGE_KEY, emptyDropCounts, emptyStore, loadStore, normalizeStore, saveStore } from '../src/db/store';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  STORAGE_KEY, emptyDropCounts, emptyStore, loadStore, normalizeStore, saveStore,
+  setSaveErrorHandler,
+} from '../src/db/store';
+import type { SaveResult } from '../src/db/store';
 import { PRESET_EXERCISES } from '../src/db/presets';
 import { volumeByCategory } from '../src/core/volume';
 import { computeMetrics } from '../src/core/metrics';
+
+/** setItem が常に例外を投げる Storage。保存失敗のシミュレーション用。 */
+class ThrowingStorage implements Storage {
+  length = 0;
+  clear() {}
+  getItem() { return null; }
+  key() { return null; }
+  removeItem() {}
+  setItem(): never { throw new Error('boom'); }
+}
+
+/** 容量超過（DOMException 形式）を投げる Storage。 */
+class QuotaExceededStorage implements Storage {
+  length = 0;
+  clear() {}
+  getItem() { return null; }
+  key() { return null; }
+  removeItem() {}
+  setItem(): never {
+    throw new DOMException('quota exceeded', 'QuotaExceededError');
+  }
+}
+
+/** DOMException ではないが name/code だけを持つ容量超過相当のエラーを投げる Storage。 */
+class QuotaLikeStorage implements Storage {
+  length = 0;
+  clear() {}
+  getItem() { return null; }
+  key() { return null; }
+  removeItem() {}
+  setItem(): never {
+    throw Object.assign(new Error('quota'), { name: 'NS_ERROR_DOM_QUOTA_REACHED', code: 1014 });
+  }
+}
 
 /** localStorage 互換の最小実装。core と db をブラウザなしでテストするために使う。 */
 class MemoryStorage implements Storage {
@@ -17,6 +55,77 @@ class MemoryStorage implements Storage {
 
 let storage: Storage;
 beforeEach(() => { storage = new MemoryStorage(); });
+
+describe('saveStore', () => {
+  afterEach(() => { setSaveErrorHandler(null); });
+
+  it('成功時は { ok: true } を返す', () => {
+    const result = saveStore(storage, emptyStore());
+    expect(result).toEqual({ ok: true });
+  });
+
+  it('成功時はハンドラを呼ばない', () => {
+    const handler = vi.fn();
+    setSaveErrorHandler(handler);
+    saveStore(storage, emptyStore());
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('setItem が例外を投げても、saveStore は例外を投げず { ok: false } を返す', () => {
+    let result: SaveResult | undefined;
+    expect(() => {
+      result = saveStore(new ThrowingStorage(), emptyStore());
+    }).not.toThrow();
+    expect(result?.ok).toBe(false);
+  });
+
+  it('容量超過（DOMException: QuotaExceededError）のときは原因が分かるメッセージを返す', () => {
+    const result = saveStore(new QuotaExceededStorage(), emptyStore());
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('容量');
+  });
+
+  it('DOMException でなくても name/code が容量超過相当なら原因が分かるメッセージを返す', () => {
+    const result = saveStore(new QuotaLikeStorage(), emptyStore());
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('容量');
+  });
+
+  it('容量超過以外の失敗では汎用メッセージを返す（「容量」は含まない）', () => {
+    const result = saveStore(new ThrowingStorage(), emptyStore());
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).not.toContain('容量');
+  });
+});
+
+describe('setSaveErrorHandler', () => {
+  afterEach(() => { setSaveErrorHandler(null); });
+
+  it('登録したハンドラが保存失敗時に呼ばれる', () => {
+    const handler = vi.fn();
+    setSaveErrorHandler(handler);
+    saveStore(new ThrowingStorage(), emptyStore());
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(typeof handler.mock.calls[0]?.[0]).toBe('string');
+  });
+
+  it('null を渡すとハンドラ登録が解除される', () => {
+    const handler = vi.fn();
+    setSaveErrorHandler(handler);
+    setSaveErrorHandler(null);
+    saveStore(new ThrowingStorage(), emptyStore());
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('ハンドラ自体が例外を投げても saveStore は落ちず、失敗結果を返す', () => {
+    setSaveErrorHandler(() => { throw new Error('handler boom'); });
+    let result: SaveResult | undefined;
+    expect(() => {
+      result = saveStore(new ThrowingStorage(), emptyStore());
+    }).not.toThrow();
+    expect(result?.ok).toBe(false);
+  });
+});
 
 describe('loadStore', () => {
   it('未保存なら種目プリセット入りの空ストアを返す', () => {
