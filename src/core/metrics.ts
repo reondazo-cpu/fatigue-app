@@ -34,7 +34,7 @@ const CMJ_CARRY_DAYS = 14;
 export function cmjDeviationPct(jumpTests: JumpTest[], date: ISODate): number | null {
   const cmj = jumpTests
     .filter((j) => j.type === 'cmj' && diffDays(j.date, date) >= 0)
-    .sort((a, b) => (a.date < b.date ? -1 : 1));
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const latest = cmj.at(-1);
   if (!latest) return null;
   if (diffDays(latest.date, date) > CMJ_CARRY_DAYS) return null;
@@ -46,6 +46,7 @@ export function cmjDeviationPct(jumpTests: JumpTest[], date: ISODate): number | 
 }
 
 const MIN_DAYS_FOR_ACWR = 28;
+const MIN_DAYS_FOR_MONOTONY = 7;
 const Z_WINDOW = 30;
 const MIN_SAMPLES_FOR_Z = 10;
 const MIN_DAYS_FOR_LOWER_VL_BASELINE = 56;
@@ -108,15 +109,15 @@ export function computeMetrics(store: Store, today: ISODate): DayMetric[] {
     acute = load * LAMBDA_ACUTE + acute * (1 - LAMBDA_ACUTE);
     chronic = load * LAMBDA_CHRONIC + chronic * (1 - LAMBDA_CHRONIC);
 
-    const elapsed = diffDays(first, date);
-    // 初日を1日目として数えた経過日数。「28日未満は null」を経過27日目(diffDays=26)と
-    // 経過28日目(diffDays=27)の境界として扱う。
-    const elapsedDaysInclusive = elapsed + 1;
+    // 初日を1日目として数えた経過日数。「28日未満は null」を経過27日目と
+    // 経過28日目の境界として扱う。このファイル内の経過日数の閾値判定は、
+    // 0始まりの diffDays ではなく、すべてこの1始まりの値で統一する。
+    const elapsedDaysInclusive = diffDays(first, date) + 1;
     const acwr = elapsedDaysInclusive >= MIN_DAYS_FOR_ACWR && chronic > 0 ? acute / chronic : null;
 
     const last7 = eachDay(addDays(date, -6), date).map((d) => loadByDate.get(d) ?? 0);
-    const mono = elapsed >= 6 ? monotony(last7) : null;
-    const str = elapsed >= 6 ? strain(last7) : null;
+    const mono = elapsedDaysInclusive >= MIN_DAYS_FOR_MONOTONY ? monotony(last7) : null;
+    const str = elapsedDaysInclusive >= MIN_DAYS_FOR_MONOTONY ? strain(last7) : null;
 
     const checkin = checkinByDate.get(date);
     const hooper = checkin ? hooperIndex(checkin) : null;
@@ -142,11 +143,16 @@ export function computeMetrics(store: Store, today: ISODate): DayMetric[] {
 
     const lowerVl7d = eachDay(addDays(date, -6), date)
       .reduce((a, d) => a + (lowerVlByDate.get(d) ?? 0), 0);
+    // 各要素は「d を終端とする7日窓の合計」。d の7日窓が記録開始日(first)より
+    // 前にはみ出す場合、存在しない日が ?? 0 で紛れ込み未成熟な部分和になってしまう
+    // ため、7日窓が記録期間内に完全に収まる d だけを採用する
+    // （56日ゲートが開いた直後は要素数が56より少なくなる）。
     const lowerVlHistory = eachDay(addDays(date, -55), date)
+      .filter((d) => diffDays(first, d) >= 6)
       .map((d) => eachDay(addDays(d, -6), d).reduce((a, x) => a + (lowerVlByDate.get(x) ?? 0), 0));
-    // 56日分の記録が揃うまでは、実記録のない日が0としてベースラインに混ざり
-    // 中央値を不当に低く見せてしまう。ACWR/レディネスと同様に未成熟な期間は
-    // null にして lower_vl_high の誤検知を防ぐ（advice.ts はそのまま null をスキップする）。
+    // 56日分の記録が揃うまでは十分な件数のベースラインを作れない。ACWR/レディネス
+    // と同様に未成熟な期間は null にして lower_vl_high の誤検知を防ぐ
+    // （advice.ts はそのまま null をスキップする）。
     const lowerVlBaseline = elapsedDaysInclusive >= MIN_DAYS_FOR_LOWER_VL_BASELINE
       ? median(lowerVlHistory)
       : null;

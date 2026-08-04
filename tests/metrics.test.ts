@@ -104,6 +104,30 @@ describe('cmjDeviationPct', () => {
   it('測定がなければ null', () => {
     expect(cmjDeviationPct([], '2026-08-01')).toBeNull();
   });
+
+  it('同じ日に複数のCMJ測定があっても破綻しない（安定ソートで末尾の測定が最新扱いになる）', () => {
+    const tests = [
+      jt('2026-07-01', 60), jt('2026-07-10', 58),
+      jt('2026-08-01', 50), jt('2026-08-01', 52),
+    ];
+    const result = cmjDeviationPct(tests, '2026-08-01');
+    // 最新扱いは同日内で後ろに並ぶ 52。07-01 は直近30日窓(<30)から外れるため、
+    // ベースラインは [58, 50] の中央値54。
+    expect(result).not.toBeNull();
+    expect(Number.isFinite(result)).toBe(true);
+    expect(result).toBeCloseTo((52 / 54 - 1) * 100, 6);
+  });
+
+  it('過去の測定に最新と同じ高さの値が複数あっても、除外されるのは最新自身（参照）だけ', () => {
+    const tests = [
+      jt('2026-07-01', 60), jt('2026-07-10', 60),
+      jt('2026-07-20', 55), jt('2026-07-30', 60),
+    ];
+    // もし値の一致(60 === 60)で誤って除外すると、ベースラインは [55] だけになり
+    // 中央値55・乖離率+9.09%という誤った結果になってしまう。
+    // 正しくは最新の参照だけを除外し、ベースラインは [60, 60, 55] の中央値60。
+    expect(cmjDeviationPct(tests, '2026-07-30')).toBeCloseTo(0, 10);
+  });
 });
 
 describe('lowerVlBaseline のゲーティング（56日未満は null、それ以降で成立）', () => {
@@ -158,5 +182,19 @@ describe('lowerVlBaseline のゲーティング（56日未満は null、それ�
     const out = computeMetrics(st, today);
     const last = out.at(-1)!;
     expect(last.advice.some((a) => a.key === 'lower_vl_high')).toBe(true);
+  });
+
+  it('ちょうど56日目の境界：55日目はまだ出ず、56日目で出る', () => {
+    const totalDays55 = 55; // 経過日数 = 55 < 56 -> ゲート閉
+    const st55 = buildStore(totalDays55, 100, 5000);
+    const today55 = addDays('2026-01-01', totalDays55 - 1);
+    const out55 = computeMetrics(st55, today55);
+    expect(out55.at(-1)!.advice.some((a) => a.key === 'lower_vl_high')).toBe(false);
+
+    const totalDays56 = 56; // 経過日数 = 56 >= 56 -> ゲート開
+    const st56 = buildStore(totalDays56, 100, 5000);
+    const today56 = addDays('2026-01-01', totalDays56 - 1);
+    const out56 = computeMetrics(st56, today56);
+    expect(out56.at(-1)!.advice.some((a) => a.key === 'lower_vl_high')).toBe(true);
   });
 });
