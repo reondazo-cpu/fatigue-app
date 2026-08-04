@@ -14,6 +14,21 @@ export function emptyStore(): Store {
 }
 
 /**
+ * 配列の要素のうち「object かつ non-null（かつ配列ではない）」ものだけを残す。
+ * 手編集された JSON 等で null や文字列・数値が要素に混ざっていると、
+ * volume.ts や metrics.ts でのプロパティアクセス（例: e.id, c.date）が
+ * TypeError で落ちる。壊れた要素だけを落とし、正常な要素は残す
+ * （配列自体は捨てない）。
+ */
+function sanitizeArray(v: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter(
+    (x): x is Record<string, unknown> =>
+      typeof x === 'object' && x !== null && !Array.isArray(x),
+  );
+}
+
+/**
  * 未検証の値を安全な Store へ正規化する。壊れた／型の合わない値が入っていても
  * 例外を投げず、フィールド単位で既定値に矯正する。ストア全体としてどうしても
  * 使い物にならない場合（object でない、version が 1 でない等）のみ null を返す。
@@ -25,14 +40,14 @@ export function normalizeStore(input: unknown): Store | null {
   if (p.version !== 1) return null;
 
   const exercises = Array.isArray(p.exercises)
-    ? (p.exercises as Store['exercises'])
+    ? (sanitizeArray(p.exercises) as Store['exercises'])
     : PRESET_EXERCISES.map((e) => ({ ...e, id: crypto.randomUUID() }));
 
-  const checkins = Array.isArray(p.checkins) ? (p.checkins as Store['checkins']) : [];
-  const sessions = Array.isArray(p.sessions) ? (p.sessions as Store['sessions']) : [];
-  const liftSets = Array.isArray(p.liftSets) ? (p.liftSets as Store['liftSets']) : [];
-  const jumpTests = Array.isArray(p.jumpTests) ? (p.jumpTests as Store['jumpTests']) : [];
-  const overrides = Array.isArray(p.overrides) ? (p.overrides as Store['overrides']) : [];
+  const checkins = sanitizeArray(p.checkins) as Store['checkins'];
+  const sessions = sanitizeArray(p.sessions) as Store['sessions'];
+  const liftSets = sanitizeArray(p.liftSets) as Store['liftSets'];
+  const jumpTests = sanitizeArray(p.jumpTests) as Store['jumpTests'];
+  const overrides = sanitizeArray(p.overrides) as Store['overrides'];
 
   const rawSettings =
     typeof p.settings === 'object' && p.settings !== null
@@ -59,12 +74,13 @@ export function normalizeStore(input: unknown): Store | null {
     if (typeof v === 'number' && Number.isFinite(v)) readinessWeights[key] = v;
   }
 
-  const settings: Settings = {
-    typeCoefficients,
-    readinessWeights,
-    notifyMorning: typeof rawSettings.notifyMorning === 'string' ? rawSettings.notifyMorning : undefined,
-    seasonPhase: typeof rawSettings.seasonPhase === 'string' ? rawSettings.seasonPhase : undefined,
-  };
+  // notifyMorning/seasonPhase は値が文字列でなければキー自体を付けない
+  // （`{ key: undefined }` と「キーがない」は toEqual では区別されないが
+  // toStrictEqual や JSON 往復では区別される。emptyStore() 由来の Settings は
+  // これらのキーを持たないため、揃えないと往復性が崩れる）。
+  const settings: Settings = { typeCoefficients, readinessWeights };
+  if (typeof rawSettings.notifyMorning === 'string') settings.notifyMorning = rawSettings.notifyMorning;
+  if (typeof rawSettings.seasonPhase === 'string') settings.seasonPhase = rawSettings.seasonPhase;
 
   return {
     version: 1,

@@ -20,7 +20,10 @@ describe('往復', () => {
     const before = populated();
     const result = importJson(exportJson(before));
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.store).toEqual(before);
+    // toEqual は値が undefined のプロパティを無視してしまうため、
+    // notifyMorning/seasonPhase のようにキーの有無自体が意味を持つ場合の
+    // 崩れを検出できない。toStrictEqual で往復性を厳密に検証する。
+    if (result.ok) expect(result.store).toStrictEqual(before);
   });
 });
 

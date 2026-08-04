@@ -34,7 +34,7 @@ function csvCell(v: string | number | null | undefined): string {
 export function exportSessionsCsv(store: Store): string {
   const header = 'date,type,duration_min,rpe,jump_band,contact_level,note';
   const rows = [...store.sessions]
-    .sort((a, b) => (a.date < b.date ? -1 : 1))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     .map((s: Session) => [
       s.date, s.type, s.durationMin, s.rpe,
       s.jumpBand, s.contactLevel, s.note,

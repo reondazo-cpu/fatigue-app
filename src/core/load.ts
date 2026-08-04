@@ -7,7 +7,18 @@ import { eachDay } from './dates';
  */
 export function sessionLoad(s: Session, k: Record<SessionType, number>): number {
   if (s.rpe === null) return 0;
-  return k[s.type] * s.rpe * s.durationMin;
+  const coef = k[s.type];
+  // 手編集された JSON 等で typeCoefficients に存在しない SessionType が入ると
+  // k[s.type] は undefined になり、undefined * rpe * durationMin で NaN になる。
+  // NaN は metrics.ts の EWMA 漸化式（acute = load*λ + acute*(1-λ)）を通じて
+  // 以後すべての日の acute/chronic に伝播し、`chronic > 0` が常に false になる
+  // ことで ACWR とレディネスがエラーも警告もなく永久に null になってしまう。
+  // 0 にすると当該セッションの負荷が消えて実際より低く見積もられ、「負荷不足」
+  // 側の助言を誤って出しかねないため、中立な倍率 1.0（basketball /
+  // lift_volume と同じ）を使い、RPE×時間の寄与をそのまま残す。
+  // 未知の種別でも記録を捨てない、という方針。
+  const safeCoef = Number.isFinite(coef) ? coef : 1.0;
+  return safeCoef * s.rpe * s.durationMin;
 }
 
 /**

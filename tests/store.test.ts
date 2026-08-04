@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { STORAGE_KEY, emptyStore, loadStore, normalizeStore, saveStore } from '../src/db/store';
 import { PRESET_EXERCISES } from '../src/db/presets';
+import { volumeByCategory } from '../src/core/volume';
 
 /** localStorage 互換の最小実装。core と db をブラウザなしでテストするために使う。 */
 class MemoryStorage implements Storage {
@@ -129,6 +130,50 @@ describe('normalizeStore', () => {
     expect(s).not.toBeNull();
     expect(s?.settings.notifyMorning).toBeUndefined();
     expect(s?.settings.seasonPhase).toBe('off');
+  });
+
+  it('notifyMorning / seasonPhase が省略された入力では、キー自体を持たない（往復性のため）', () => {
+    const s = normalizeStore({ version: 1 });
+    expect(s).not.toBeNull();
+    expect(Object.prototype.hasOwnProperty.call(s!.settings, 'notifyMorning')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(s!.settings, 'seasonPhase')).toBe(false);
+  });
+
+  it('配列の要素に null や数値・文字列が混ざっていても、壊れた要素だけを落とし正常な要素は残す', () => {
+    const s = normalizeStore({
+      version: 1,
+      exercises: [null, { id: 'e1', name: 'x', category: 'quad', isArchived: false }, 42],
+      checkins: [null, 'corrupted', { id: 'c1', date: '2026-08-01' }],
+      sessions: [123, { id: 's1', date: '2026-08-01', type: 'lift_heavy', durationMin: 40, rpe: 8 }],
+      liftSets: [null],
+      jumpTests: ['x', null],
+      overrides: [null, { id: 'o1' }],
+    });
+    expect(s).not.toBeNull();
+    expect(s?.exercises).toEqual([{ id: 'e1', name: 'x', category: 'quad', isArchived: false }]);
+    expect(s?.checkins).toEqual([{ id: 'c1', date: '2026-08-01' }]);
+    expect(s?.sessions).toEqual([
+      { id: 's1', date: '2026-08-01', type: 'lift_heavy', durationMin: 40, rpe: 8 },
+    ]);
+    expect(s?.liftSets).toEqual([]);
+    expect(s?.jumpTests).toEqual([]);
+    expect(s?.overrides).toEqual([{ id: 'o1' }]);
+  });
+
+  it('exercises に null 要素が混ざっていても volumeByCategory まで通して落ちない（統合テスト）', () => {
+    // レビューで指摘された再現入力: exercises[0] が null。
+    // 修正前は normalizeStore を素通りし、volume.ts の
+    // `exercises.map((e) => [e.id, e.category])` で null.id を読んで TypeError になる。
+    const s = normalizeStore({
+      version: 1,
+      exercises: [null, { id: 'e1', name: 'x', category: 'quad', isArchived: false }],
+      sessions: [{ id: 's1', date: '2026-08-01', type: 'lift_heavy', durationMin: 40, rpe: 8 }],
+      liftSets: [{ id: 'l1', sessionId: 's1', exerciseId: 'e1', setIndex: 1, weightKg: 50, reps: 5 }],
+    });
+    expect(s).not.toBeNull();
+    expect(() => volumeByCategory(s!.liftSets, s!.exercises)).not.toThrow();
+    const byCat = volumeByCategory(s!.liftSets, s!.exercises);
+    expect(byCat.quad).toBe(250);
   });
 });
 
