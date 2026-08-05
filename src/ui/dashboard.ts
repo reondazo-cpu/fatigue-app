@@ -43,7 +43,9 @@ export function renderDashboard(store: Store, today: ISODate): string {
   const verdict = last.acwr === null
     ? `<span class="dot" style="background:var(--dim)"></span>
        <span class="cap">データ蓄積中</span>
-       <span class="why">あと${daysUntilBaseline}日で判定できます</span>`
+       <span class="why">${daysUntilBaseline !== null
+         ? `あと${daysUntilBaseline}日で判定できます`
+         : 'セッションを記録すると判定できます'}</span>`
     : (() => {
         const b = acwrBand(last.acwr);
         return `<span class="dot" style="background:var(--${b.color})"></span>
