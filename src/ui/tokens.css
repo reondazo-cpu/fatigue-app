@@ -207,6 +207,13 @@ button { cursor:pointer; touch-action:manipulation; }
 .cal-cell.lv2 { background:color-mix(in srgb, var(--green) 28%, var(--plate)); }
 .cal-cell.lv3 { background:color-mix(in srgb, var(--green) 44%, var(--plate)); }
 .cal-cell.lv4 { background:color-mix(in srgb, var(--green) 62%, var(--plate)); }
+/* 色の付いたセル（lv1〜lv4）は背景が濃くなるほど --dim/--faint のコントラストが
+   崩れる（実測で最悪 1.80:1）。lv0（無色）はそのままに、色付きセルだけ文字色を
+   --ink に上げて WCAG AA 4.5:1 を確保する。font-size 等の既存宣言は変えない。 */
+.cal-cell.lv1 .cal-d, .cal-cell.lv2 .cal-d, .cal-cell.lv3 .cal-d, .cal-cell.lv4 .cal-d,
+.cal-cell.lv1 .cal-v, .cal-cell.lv2 .cal-v, .cal-cell.lv3 .cal-v, .cal-cell.lv4 .cal-v {
+  color: var(--ink);
+}
 .cal-nav { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
 .cal-nav .btn { text-decoration:none; text-align:center; padding:11px; }
 .rec-list { list-style:none; padding:0; margin:14px 0 0; }
