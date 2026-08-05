@@ -125,9 +125,12 @@ export function renderDashboard(store: Store, today: ISODate): string {
 
 /**
  * グラフ単体はスクリーンリーダーで読めないため、数値テーブルへの切り替えを
- * 用意する。棒のタップ領域は44pt未満なので、日付ごとの透明な広いヒット領域を
- * 重ねる代わりに、SVG 側で描画済みの data-date 付き rect にそのままハンドラを
- * つける（chart.ts 側のヒット領域拡張は Task 13 の範囲外）。
+ * 用意する。棒そのもののヒット領域は狭いため、chart.ts が日付ごとの透明な
+ * rect.hit を棒の上に重ねている。ここでは `#chart rect[data-date]` を
+ * 一括で拾うので、棒と透明矩形の両方にハンドラが付くが、同じ日付へ遷移する
+ * ので問題ない。幅は28列を同時表示する都合で約13pxが上限（44pxは物理的に
+ * 不可能）なので高さ方向で当てやすくしており、各日の値は数値テーブルから
+ * 等価に取得できる。
  */
 export function bindDashboard(root: HTMLElement, store: Store, days: DayMetric[]): void {
   const toggle = root.querySelector<HTMLButtonElement>('#toggle-table');
