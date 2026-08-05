@@ -79,9 +79,10 @@ export function bindCheckin(
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    const submit = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
-    submit.disabled = true;
-
+    // 送信ボタンを一時的に disabled にしない。このハンドラは最後まで同期で走るため
+    // 二重送信は起こりえず、一方で disabled にするとフォーカス中のボタンがブラーされ、
+    // false に戻してもフォーカスは復帰しない（body に落ちる）。キーボードと
+    // スクリーンリーダーの利用者が保存のたびに位置を見失うため、何もしないのが正しい。
     const read = (k: string) => Number(form.querySelector<HTMLInputElement>(`#ci-${k}`)!.value) as Score7;
     const next = {
       id: store.checkins.find((c) => c.date === date)?.id ?? newId(),
@@ -94,7 +95,6 @@ export function bindCheckin(
     store.checkins = [...store.checkins.filter((c) => c.date !== date), next];
     saveStore(localStorage, store);
     showToast('朝チェックインを保存しました');
-    submit.disabled = false;
     onSaved();
   });
 }
