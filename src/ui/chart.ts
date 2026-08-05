@@ -99,6 +99,16 @@ export function renderChart(
     }
   });
 
+  // 棒の実寸（幅6.5px相当）は指のタップに対して細すぎる。日付ごとに透明な
+  // 広いヒット領域を棒の上に重ねる。幅44pxは28列同時表示では物理的に
+  // 出せないため、縦方向いっぱいに広げて当てやすくする（fill は none だと
+  // ポインタイベントを受けないため transparent にする）。
+  days.forEach((d, i) => {
+    const x = (g.cx(i) - iw / 2).toFixed(1);
+    s += `<rect class="hit" data-date="${d.date}" x="${x}" y="${g.lineTop.toFixed(1)}" `
+      + `width="${iw.toFixed(1)}" height="${(g.barBottom - g.lineTop).toFixed(1)}" fill="transparent"/>`;
+  });
+
   s += `<line x1="${PAD_L}" y1="${g.barBottom}" x2="${W - PAD_R}" y2="${g.barBottom}" `
     + `stroke="var(--edge)" stroke-width="1"/>`;
   s += `</svg>`;
