@@ -15,6 +15,7 @@ import {
   renderHistory, renderDayDetail, bindDayDetail, isValidMonth, isValidDay,
 } from './ui/history';
 import { renderWeek } from './ui/week';
+import { renderSettings, bindSettings } from './ui/settings';
 
 // 保存失敗（容量超過、プライベートブラウジングでの拒否等）をここで一度だけ
 // 配線しておく。これにより、戻り値を確認していない saveStore の呼び出しが
@@ -50,6 +51,7 @@ function renderScreen(route: Route): string {
     return renderHistory(store, toISODate(new Date()).slice(0, 7));
   }
   if (route.name === 'week') return renderWeek(store, toISODate(new Date()));
+  if (route.name === 'settings') return renderSettings(store);
   return `<main class="screen" tabindex="-1"><h1 class="label">${route.name}</h1></main>`;
 }
 
@@ -77,6 +79,10 @@ function render(route: Route): void {
   // data-delete を持つ要素が存在しないため、querySelectorAll が空集合になるだけで安全。
   if (route.name === 'history') {
     bindDayDetail(app, store, () => render(currentRoute()));
+  }
+  // settings 画面は係数・重みフォームとファイル入出力の配線が必要。DOM 挿入後に行う。
+  if (route.name === 'settings') {
+    bindSettings(app, store, () => render(currentRoute()));
   }
 }
 

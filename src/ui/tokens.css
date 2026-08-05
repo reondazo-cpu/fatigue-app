@@ -245,3 +245,11 @@ button { cursor:pointer; touch-action:manipulation; }
 .vl-bar i { display:block; height:100%; background:var(--ink); }
 .vl-val { text-align:right; }
 .vl-delta { text-align:right; font-size:11px; color:var(--dim); }
+
+/* ---- settings.ts 用 ---- */
+.cfg-row { display:grid; grid-template-columns:1fr 92px; align-items:center;
+  gap:10px; margin-bottom:9px; }
+.cfg-row input { height:48px; text-align:center; background:var(--plate);
+  color:var(--ink); border:1px solid var(--edge); border-radius:var(--r); }
+.cfg-actions { display:grid; gap:8px; }
+.cfg-actions .btn { text-align:center; }
