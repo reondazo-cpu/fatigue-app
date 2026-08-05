@@ -104,3 +104,43 @@ button { cursor:pointer; touch-action:manipulation; }
 }
 .btn.primary { background:var(--ink); color:var(--ground); border-color:var(--ink); font-weight:600; }
 .btn:disabled { opacity:.45; cursor:default; }
+
+/* ---- rpe.ts 用 ---- */
+.rpe { border:none; padding:0; margin:0 0 22px; }
+.rpe legend { padding:0; }
+.rpe-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-top:8px; }
+.rpe-cell { position:relative; }
+.rpe-cell input { position:absolute; opacity:0; width:100%; height:100%; margin:0; }
+.rpe-cell span {
+  display:flex; align-items:center; justify-content:center;
+  height:48px; border:1px solid var(--edge); border-radius:var(--r);
+  background:var(--plate); color:var(--ink); font-size:16px;
+}
+.rpe-cell input:checked + span {
+  background:var(--ink); color:var(--ground); border-color:var(--ink); font-weight:600;
+}
+.rpe-cell input:focus-visible + span { outline:2px solid var(--blue); outline-offset:2px; }
+
+/* ---- session.ts 用 ---- */
+.set-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+.set-row input { width:0; flex:1; height:48px; text-align:center;
+  background:var(--plate); color:var(--ink);
+  border:1px solid var(--edge); border-radius:var(--r); }
+.set-no { width:20px; color:var(--faint); font-size:13px; }
+.set-row .remove { width:44px; height:44px; background:none; border:none; color:var(--dim); }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.chip input { position:absolute; opacity:0; }
+.chip span { display:inline-flex; align-items:center; height:44px; padding:0 14px;
+  border:1px solid var(--edge); border-radius:var(--r); background:var(--plate); }
+.chip input:checked + span { background:var(--ink); color:var(--ground); border-color:var(--ink); }
+.type-list { display:grid; gap:8px; }
+.type-item { display:flex; justify-content:space-between; align-items:center;
+  padding:15px 14px; background:var(--plate); border:1px solid var(--edge);
+  border-radius:var(--r); color:var(--ink); text-decoration:none; }
+.coef { color:var(--dim); font-size:13px; }
+.field select {
+  display:block; width:100%; height:48px; padding:0 12px;
+  background:var(--plate); color:var(--ink);
+  border:1px solid var(--edge); border-radius:var(--r); font-size:16px;
+}

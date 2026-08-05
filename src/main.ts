@@ -1,11 +1,15 @@
 import './ui/tokens.css';
-import { currentRoute, onRouteChange } from './ui/router';
+import { currentRoute, navigate, onRouteChange } from './ui/router';
 import type { Route } from './ui/router';
 import { renderNav } from './ui/nav';
 import { loadStore, setSaveErrorHandler } from './db/store';
 import { showToast } from './ui/toast';
 import { toISODate } from './core/dates';
 import { renderCheckin, bindCheckin } from './ui/checkin';
+import {
+  renderSessionPicker, renderBasketForm, renderLiftForm,
+  bindRecordForm, isLiftType, isValidSessionType,
+} from './ui/session';
 
 // 保存失敗（容量超過、プライベートブラウジングでの拒否等）をここで一度だけ
 // 配線しておく。これにより、戻り値を確認していない saveStore の呼び出しが
@@ -23,6 +27,14 @@ const store = loadStore(localStorage);
  */
 function renderScreen(route: Route): string {
   if (route.name === 'checkin') return renderCheckin(store, toISODate(new Date()));
+  if (route.name === 'record') {
+    // route.param は URL ハッシュ由来の未検証文字列。既知の SessionType で
+    // なければ（未指定・手打ちの誤りを含め）種別選択画面にフォールバックする。
+    if (!isValidSessionType(route.param)) return renderSessionPicker(store);
+    return isLiftType(route.param)
+      ? renderLiftForm(store, toISODate(new Date()), route.param)
+      : renderBasketForm(store, toISODate(new Date()), route.param);
+  }
   return `<main class="screen" tabindex="-1"><h1 class="label">${route.name}</h1></main>`;
 }
 
@@ -34,6 +46,12 @@ function render(route: Route): void {
   // checkin 画面は入力ハンドラの配線が必要。DOM 挿入後に行う。
   if (route.name === 'checkin') {
     bindCheckin(app, store, toISODate(new Date()), () => {});
+  }
+  // record 画面（種別選択後）も同様。保存後は種別選択画面へ戻し、続けて
+  // 別の種目・種別を記録できるようにする（renderLiftForm が再評価されることで
+  // lastSetsFor が今回保存したセットを「前回値」として拾えるようにもなる）。
+  if (route.name === 'record' && isValidSessionType(route.param)) {
+    bindRecordForm(app, store, route.param, () => navigate('record'));
   }
 }
 
