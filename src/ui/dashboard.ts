@@ -55,7 +55,7 @@ export function renderDashboard(store: Store, today: ISODate): string {
       })();
 
   const w7 = all.slice(-7).reduce((a, d) => a + d.load, 0);
-  const w7prev = all.slice(-14, -7).reduce((a, d) => a + d.load, 0);
+  const w7prev = all.length >= 14 ? all.slice(-14, -7).reduce((a, d) => a + d.load, 0) : 0;
   const delta = w7prev > 0 ? Math.round((w7 / w7prev - 1) * 100) : null;
 
   const readinessCell = last.readiness === null

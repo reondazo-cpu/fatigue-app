@@ -231,3 +231,17 @@ button { cursor:pointer; touch-action:manipulation; }
   padding:8px 8px 8px 16px; font-size:14px; }
 #undo button { height:44px; padding:0 14px; background:none; border:none;
   color:var(--blue); font-weight:600; }
+
+/* ---- week.ts 用 ---- */
+.readouts.standalone { border:1px solid var(--edge); border-radius:var(--r); }
+.section { display:block; margin:26px 0 10px; }
+.split { display:flex; height:14px; border-radius:var(--r); overflow:hidden;
+  border:1px solid var(--edge); }
+.split-a { background:var(--ink); } .split-b { background:var(--bar); }
+.vl-row { display:grid; grid-template-columns:88px 1fr 62px 46px;
+  align-items:center; gap:8px; margin-bottom:7px; font-size:13px; }
+.vl-name { color:var(--dim); }
+.vl-bar { height:10px; background:var(--plate-2); border-radius:2px; overflow:hidden; }
+.vl-bar i { display:block; height:100%; background:var(--ink); }
+.vl-val { text-align:right; }
+.vl-delta { text-align:right; font-size:11px; color:var(--dim); }

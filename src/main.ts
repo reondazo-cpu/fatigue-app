@@ -14,6 +14,7 @@ import { renderDashboard, bindDashboard, dashboardDays } from './ui/dashboard';
 import {
   renderHistory, renderDayDetail, bindDayDetail, isValidMonth, isValidDay,
 } from './ui/history';
+import { renderWeek } from './ui/week';
 
 // 保存失敗（容量超過、プライベートブラウジングでの拒否等）をここで一度だけ
 // 配線しておく。これにより、戻り値を確認していない saveStore の呼び出しが
@@ -48,6 +49,7 @@ function renderScreen(route: Route): string {
     if (isValidMonth(route.param)) return renderHistory(store, route.param);
     return renderHistory(store, toISODate(new Date()).slice(0, 7));
   }
+  if (route.name === 'week') return renderWeek(store, toISODate(new Date()));
   return `<main class="screen" tabindex="-1"><h1 class="label">${route.name}</h1></main>`;
 }
 
