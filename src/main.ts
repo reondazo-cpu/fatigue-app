@@ -11,6 +11,9 @@ import {
   bindRecordForm, isLiftType, isValidSessionType,
 } from './ui/session';
 import { renderDashboard, bindDashboard, dashboardDays } from './ui/dashboard';
+import {
+  renderHistory, renderDayDetail, bindDayDetail, isValidMonth, isValidDay,
+} from './ui/history';
 
 // 保存失敗（容量超過、プライベートブラウジングでの拒否等）をここで一度だけ
 // 配線しておく。これにより、戻り値を確認していない saveStore の呼び出しが
@@ -37,6 +40,14 @@ function renderScreen(route: Route): string {
       ? renderLiftForm(store, toISODate(new Date()), route.param)
       : renderBasketForm(store, toISODate(new Date()), route.param);
   }
+  if (route.name === 'history') {
+    // route.param は URL ハッシュ由来の未検証文字列。record ルートと同じ方針で、
+    // 日付・月のどちらの形式でもなければ当月のカレンダーにフォールバックする
+    // （例外にしない）。
+    if (isValidDay(route.param)) return renderDayDetail(store, route.param, toISODate(new Date()));
+    if (isValidMonth(route.param)) return renderHistory(store, route.param);
+    return renderHistory(store, toISODate(new Date()).slice(0, 7));
+  }
   return `<main class="screen" tabindex="-1"><h1 class="label">${route.name}</h1></main>`;
 }
 
@@ -59,6 +70,11 @@ function render(route: Route): void {
   // lastSetsFor が今回保存したセットを「前回値」として拾えるようにもなる）。
   if (route.name === 'record' && isValidSessionType(route.param)) {
     bindRecordForm(app, store, route.param, () => navigate('record'));
+  }
+  // history 画面（日別詳細）は削除ボタンの配線が必要。カレンダー表示のときは
+  // data-delete を持つ要素が存在しないため、querySelectorAll が空集合になるだけで安全。
+  if (route.name === 'history') {
+    bindDayDetail(app, store, () => render(currentRoute()));
   }
 }
 

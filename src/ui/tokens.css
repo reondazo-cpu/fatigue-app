@@ -195,3 +195,32 @@ button { cursor:pointer; touch-action:manipulation; }
 .foot { margin-top:26px; font-size:11px; color:var(--faint); line-height:1.7; }
 .empty { text-align:center; padding:56px 0; }
 .empty-title { font-size:17px; margin:0 0 6px; }
+
+/* ---- history.ts 用 ---- */
+.cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:12px; }
+.cal-cell { display:flex; flex-direction:column; align-items:center; justify-content:center;
+  aspect-ratio:1; border-radius:var(--r); text-decoration:none;
+  border:1px solid var(--edge); background:var(--plate); color:var(--ink); }
+.cal-d { font-size:12px; color:var(--dim); }
+.cal-v { font-size:10px; color:var(--faint); }
+.cal-cell.lv1 { background:color-mix(in srgb, var(--green) 14%, var(--plate)); }
+.cal-cell.lv2 { background:color-mix(in srgb, var(--green) 28%, var(--plate)); }
+.cal-cell.lv3 { background:color-mix(in srgb, var(--green) 44%, var(--plate)); }
+.cal-cell.lv4 { background:color-mix(in srgb, var(--green) 62%, var(--plate)); }
+.cal-nav { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+.cal-nav .btn { text-decoration:none; text-align:center; padding:11px; }
+.rec-list { list-style:none; padding:0; margin:14px 0 0; }
+.rec { display:flex; align-items:center; justify-content:space-between;
+  padding:12px 13px; background:var(--plate); border:1px solid var(--edge);
+  border-radius:var(--r); margin-bottom:8px; }
+.rec-detail { display:block; font-size:12px; color:var(--dim); }
+.danger { background:none; border:1px solid var(--red); color:var(--red);
+  border-radius:var(--r); padding:0 14px; height:44px; }
+#undo { position:fixed; z-index:var(--z-toast);
+  left:50%; transform:translateX(-50%);
+  bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px);
+  display:flex; align-items:center; gap:14px;
+  background:var(--plate-2); border:1px solid var(--edge); border-radius:var(--r);
+  padding:8px 8px 8px 16px; font-size:14px; }
+#undo button { height:44px; padding:0 14px; background:none; border:none;
+  color:var(--blue); font-weight:600; }

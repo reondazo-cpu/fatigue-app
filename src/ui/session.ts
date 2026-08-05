@@ -4,7 +4,7 @@ import { saveStore } from '../db/store';
 import { showToast } from './toast';
 import { renderRpeGrid } from './rpe';
 
-const TYPE_LABELS: Record<SessionType, string> = {
+export const TYPE_LABELS: Record<SessionType, string> = {
   game: '実戦・ゲーム', basketball: 'バスケ練習', skill: 'シューティング・スキル練',
   lift_heavy: 'ウエイト（高強度・低レップ）', lift_volume: 'ウエイト（中〜高レップ）',
   conditioning: 'コンディショニング', recovery: 'リカバリー',
