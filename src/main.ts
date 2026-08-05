@@ -10,6 +10,7 @@ import {
   renderSessionPicker, renderBasketForm, renderLiftForm,
   bindRecordForm, isLiftType, isValidSessionType,
 } from './ui/session';
+import { renderDashboard, bindDashboard, dashboardDays } from './ui/dashboard';
 
 // 保存失敗（容量超過、プライベートブラウジングでの拒否等）をここで一度だけ
 // 配線しておく。これにより、戻り値を確認していない saveStore の呼び出しが
@@ -26,6 +27,7 @@ const store = loadStore(localStorage);
  * 画面だが、ここでは他ルートと同様に扱い、描画自体は必ず行う。
  */
 function renderScreen(route: Route): string {
+  if (route.name === 'home') return renderDashboard(store, toISODate(new Date()));
   if (route.name === 'checkin') return renderCheckin(store, toISODate(new Date()));
   if (route.name === 'record') {
     // route.param は URL ハッシュ由来の未検証文字列。既知の SessionType で
@@ -43,6 +45,11 @@ function render(route: Route): void {
   // 画面遷移後、スクリーンリーダーのフォーカスを本文先頭に移す
   const main = app.querySelector('main');
   if (main) (main as HTMLElement).focus();
+  // home（ダッシュボード）はグラフのタップと数値テーブル切替の配線が必要。
+  // DOM 挿入後に行う。
+  if (route.name === 'home') {
+    bindDashboard(app, store, dashboardDays(store, toISODate(new Date())));
+  }
   // checkin 画面は入力ハンドラの配線が必要。DOM 挿入後に行う。
   if (route.name === 'checkin') {
     bindCheckin(app, store, toISODate(new Date()), () => {});
