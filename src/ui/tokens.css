@@ -80,3 +80,27 @@ button { cursor:pointer; touch-action:manipulation; }
   opacity:0; pointer-events:none; transition:opacity .18s ease;
 }
 #toast.on { opacity:1; }
+
+/* ---- checkin.ts 用 ---- */
+.screen { padding:20px 16px; max-width:520px; margin:0 auto; }
+.field { margin-bottom:22px; }
+.row { display:flex; align-items:baseline; justify-content:space-between; }
+.unit { font-size:11px; color:var(--dim); margin-left:2px; }
+.hint { margin:6px 0 0; font-size:12px; color:var(--dim); }
+.slider { width:100%; height:44px; accent-color:var(--ink); }
+.stepper { display:flex; align-items:center; gap:8px; margin-top:8px; }
+.stepper button {
+  width:52px; height:52px; font-size:22px; background:var(--plate-2);
+  color:var(--ink); border:1px solid var(--edge); border-radius:var(--r);
+}
+.stepper input {
+  flex:1; height:52px; text-align:center; font-size:18px;
+  background:var(--plate); color:var(--ink);
+  border:1px solid var(--edge); border-radius:var(--r);
+}
+.btn {
+  width:100%; padding:15px 16px; border-radius:var(--r);
+  background:var(--plate-2); color:var(--ink); border:1px solid var(--edge);
+}
+.btn.primary { background:var(--ink); color:var(--ground); border-color:var(--ink); font-weight:600; }
+.btn:disabled { opacity:.45; cursor:default; }

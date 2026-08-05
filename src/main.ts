@@ -4,6 +4,8 @@ import type { Route } from './ui/router';
 import { renderNav } from './ui/nav';
 import { loadStore, setSaveErrorHandler } from './db/store';
 import { showToast } from './ui/toast';
+import { toISODate } from './core/dates';
+import { renderCheckin, bindCheckin } from './ui/checkin';
 
 // 保存失敗（容量超過、プライベートブラウジングでの拒否等）をここで一度だけ
 // 配線しておく。これにより、戻り値を確認していない saveStore の呼び出しが
@@ -20,6 +22,7 @@ const store = loadStore(localStorage);
  * 画面だが、ここでは他ルートと同様に扱い、描画自体は必ず行う。
  */
 function renderScreen(route: Route): string {
+  if (route.name === 'checkin') return renderCheckin(store, toISODate(new Date()));
   return `<main class="screen" tabindex="-1"><h1 class="label">${route.name}</h1></main>`;
 }
 
@@ -28,6 +31,10 @@ function render(route: Route): void {
   // 画面遷移後、スクリーンリーダーのフォーカスを本文先頭に移す
   const main = app.querySelector('main');
   if (main) (main as HTMLElement).focus();
+  // checkin 画面は入力ハンドラの配線が必要。DOM 挿入後に行う。
+  if (route.name === 'checkin') {
+    bindCheckin(app, store, toISODate(new Date()), () => {});
+  }
 }
 
 render(currentRoute());
