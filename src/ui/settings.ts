@@ -4,6 +4,7 @@ import { saveStore } from '../db/store';
 import { exportJson, exportSessionsCsv, importJson } from '../db/io';
 import { showToast } from './toast';
 import { TYPE_LABELS } from './session';
+import { toISODate } from '../core/dates';
 
 // WEIGHT_LABELS はこのファイルにしかない表なので、ここに定義する。
 // TYPE_LABELS は session.ts で export 済みのものを使う（設定画面と種別選択画面で
@@ -144,12 +145,12 @@ export function bindSettings(root: HTMLElement, store: Store, onChange: () => vo
   });
 
   root.querySelector('#export-json')!.addEventListener('click', () => {
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = toISODate(new Date());
     download(`${stamp}.baseline.json`, exportJson(store), 'application/json');
   });
 
   root.querySelector('#export-csv')!.addEventListener('click', () => {
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = toISODate(new Date());
     download(`${stamp}-sessions.csv`, exportSessionsCsv(store), 'text/csv');
   });
 
