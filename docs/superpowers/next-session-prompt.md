@@ -8,6 +8,12 @@
 - 設計書: `docs/superpowers/specs/2026-08-03-fatigue-app-design.md`
 - 台帳: `.superpowers/sdd/2026-08-03-baseline-mvp/progress.md` ← **進捗の正はここ**
 
+**パスの注意**: セッションの作業ディレクトリが `C:\Users\reond\OneDrive\Antigravity`（fatigue-app の
+**親**）になっていることがある。その場合、上記の相対パスはすべて `fatigue-app/` を頭に付ける必要が
+ある（例: `@fatigue-app/docs/superpowers/plans/...`）。まず `pwd` で起点を確認すること。
+なお `.superpowers/` は .gitignore で除外されているため `@` では参照できない。読むときは
+Read ツールに絶対パスを渡すこと。
+
 ## 最初にやること
 
 1. 台帳を読む。`Task N: complete` のタスクは**再実行しないこと**
