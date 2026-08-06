@@ -1,4 +1,9 @@
-/* 読み込み中に文字が消えないよう swap を指定する。
+/* 同梱している woff2（src/fonts/*.woff2）は IBM Plex。
+   SIL Open Font License 1.1 で配布されており、全文と
+   Copyright © 2017 IBM Corp. with Reserved Font Name "Plex" は
+   src/fonts/OFL.txt に置いてある。
+
+   読み込み中に文字が消えないよう swap を指定する。
    ラテン系（IBM Plex Sans Condensed / IBM Plex Mono）のみ self-host する。
    日本語（IBM Plex Sans JP）は 3 ウェイトで 369 個の @font-face になり
    容量が大きすぎるため self-host せず、tokens.css のフォールバック

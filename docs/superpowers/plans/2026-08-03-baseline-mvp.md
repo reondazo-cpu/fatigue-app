@@ -4003,8 +4003,6 @@ git log --all --name-only --pretty=format: | sort -u
 # → *.baseline.json や data/ が含まれていないこと
 ```
 
-3. コミットの author 名（`reond` / `reondazo@gmail.com`）を公開してよいか
-
 - [ ] **Step 4: 公開してスマホで確認する**
 
 リポジトリを作成して push したあと、リポジトリの Settings → Pages で

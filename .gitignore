@@ -7,9 +7,16 @@ dist/
 .superpowers/
 
 # 記録データを誤ってコミットしないための保険。
-# エクスポートした JSON には本人のトレーニング記録が入る。
+# 書き出したファイルには本人のトレーニング記録が入る。
+# JSON は `YYYY-MM-DD.baseline.json`、CSV は `YYYY-MM-DD-sessions.csv`
+# （どちらも ui/settings.ts の書き出しボタンが付けるファイル名）。
 *.baseline.json
+*-sessions.csv
 data/
+
+# 端末固有の絶対パスを含むサブエージェント運用の引き継ぎメモ。
+# 手元には残すが、リポジトリには置かない。
+docs/superpowers/next-session-prompt.md
 
 .DS_Store
 Thumbs.db
