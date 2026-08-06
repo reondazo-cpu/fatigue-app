@@ -3,6 +3,7 @@ import { newId } from '../core/id';
 import { saveStore } from '../db/store';
 import { showToast } from './toast';
 import { renderRpeGrid } from './rpe';
+import { escapeHtml } from './html';
 
 export const TYPE_LABELS: Record<SessionType, string> = {
   game: '実戦・ゲーム', basketball: 'バスケ練習', skill: 'シューティング・スキル練',
@@ -12,8 +13,19 @@ export const TYPE_LABELS: Record<SessionType, string> = {
 
 const SESSION_TYPES = Object.keys(TYPE_LABELS) as SessionType[];
 
-/** ウエイト系（前回セット構成の複製フォームを使う）種別。 */
-const LIFT_TYPES: ReadonlySet<SessionType> = new Set<SessionType>(['lift_heavy', 'lift_volume']);
+/**
+ * ウエイト系（前回セット構成の複製フォームを使う）種別。
+ * 週次レビューの「バスケ : ウエイト」もこの集合を唯一の出典にするため export する
+ * （week.ts が独自の一覧を持つと、種別が増えたときに片方だけ更新されて
+ * コンディショニングがウエイトに混ざる、といった食い違いが起きる）。
+ */
+export const LIFT_TYPES: ReadonlySet<SessionType> = new Set<SessionType>([
+  'lift_heavy', 'lift_volume',
+]);
+
+/** 練習時間の既定値と刻み。フォームの初期値と ± ボタンの復帰先を同じ数にする。 */
+const DEFAULT_BASKET_MIN = 90;
+const DEFAULT_LIFT_MIN = 60;
 
 export function isLiftType(type: SessionType): boolean {
   return LIFT_TYPES.has(type);
@@ -55,7 +67,7 @@ export function renderBasketForm(store: Store, date: ISODate, type: SessionType)
         <label for="s-min">練習時間</label>
         <div class="stepper">
           <button type="button" class="tap" data-min="-15" aria-label="15分減らす">−</button>
-          <input class="num" id="s-min" type="text" inputmode="numeric" value="90" />
+          <input class="num" id="s-min" type="text" inputmode="numeric" value="${DEFAULT_BASKET_MIN}" />
           <button type="button" class="tap" data-min="15" aria-label="15分増やす">＋</button>
         </div>
       </div>
@@ -73,13 +85,44 @@ export function renderBasketForm(store: Store, date: ISODate, type: SessionType)
            ${i === 1 ? 'checked' : ''} /><span>${c}</span></label>`).join('')}</div>
       </div>
       <button type="submit" class="btn primary tap">保存する</button>
-      <p class="hint">RPE は後から編集できます。空のまま保存しても構いません。</p>
+      <p class="hint">RPE は空のまま保存しても構いません。あとから履歴の日別詳細で入力できます。</p>
     </form>
   </main>`;
 }
 
-/** バスケ・コンディショニング系フォームの送信内容を Session として保存する。 */
-export function saveSession(store: Store, form: HTMLFormElement): Session {
+/**
+ * 練習時間の入力欄を検証して分数を返す。妥当でなければトーストで知らせ、
+ * 該当欄にフォーカスを戻して null を返す（保存はしない）。
+ *
+ * 時間の入力は `type="text"`（スピナー誤操作を避けるため）なので、日本語 IME の
+ * 全角数字「９０」や単位つきの「90分」がそのまま入る。これを検証せずに
+ * `Number()` に通すと durationMin が NaN になり、JSON では null として保存され、
+ * 次回起動時に normalizeStore がセッションごと捨ててしまう（しかも捨てられるまでは
+ * sessionLoad のガードで負荷0として表示されるため、その場では気づけない）。
+ * 0以下も、記録として意味がないので弾く。上限は設けない。
+ *
+ * settings.ts の係数入力と同じ方式。保存ボタンは disabled にしない
+ * （disabled はフォーカスを body に落とし、false に戻しても復帰しない）。
+ */
+function readDurationMin(form: HTMLFormElement, selector: string): number | null {
+  const input = form.querySelector<HTMLInputElement>(selector)!;
+  const v = Number(input.value);
+  if (!Number.isFinite(v) || v <= 0) {
+    showToast('練習時間は 0 より大きい半角数字で入力してください');
+    input.focus();
+    return null;
+  }
+  return v;
+}
+
+/**
+ * バスケ・コンディショニング系フォームの送信内容を Session として保存する。
+ * 練習時間が不正なときは何も保存せず null を返す。
+ */
+export function saveSession(store: Store, form: HTMLFormElement): Session | null {
+  const durationMin = readDurationMin(form, '#s-min');
+  if (durationMin === null) return null;
+
   const fd = new FormData(form);
   const rpeRaw = fd.get('rpe');
   const rpe = rpeRaw === null ? null : Number(rpeRaw);
@@ -87,7 +130,7 @@ export function saveSession(store: Store, form: HTMLFormElement): Session {
     id: newId(),
     date: form.dataset.date!,
     type: form.dataset.type as SessionType,
-    durationMin: Number(form.querySelector<HTMLInputElement>('#s-min')!.value),
+    durationMin,
     rpe,
     rpeRecordedAt: rpe === null ? undefined : new Date().toISOString(),
     jumpBand: fd.get('jump') === null ? undefined : (Number(fd.get('jump')) as 0 | 1 | 2 | 3),
@@ -152,7 +195,9 @@ export function renderSetRows(store: Store, exerciseId: string): string {
 export function renderLiftForm(store: Store, date: ISODate, type: SessionType): string {
   const exercises = store.exercises.filter((e) => !e.isArchived);
   const firstId = exercises[0]?.id ?? '';
-  const options = exercises.map((e) => `<option value="${e.id}">${e.name}</option>`).join('');
+  const options = exercises
+    .map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)}</option>`)
+    .join('');
   return `<main class="screen" tabindex="-1">
     <h1 class="label">${TYPE_LABELS[type]}</h1>
     <form id="session-form" data-type="${type}" data-date="${date}">
@@ -160,7 +205,7 @@ export function renderLiftForm(store: Store, date: ISODate, type: SessionType): 
         <label for="l-min">練習時間</label>
         <div class="stepper">
           <button type="button" class="tap" data-min="-15" aria-label="15分減らす">−</button>
-          <input class="num" id="l-min" type="text" inputmode="numeric" value="60" />
+          <input class="num" id="l-min" type="text" inputmode="numeric" value="${DEFAULT_LIFT_MIN}" />
           <button type="button" class="tap" data-min="15" aria-label="15分増やす">＋</button>
         </div>
       </div>
@@ -171,13 +216,19 @@ export function renderLiftForm(store: Store, date: ISODate, type: SessionType): 
       <div class="field" id="set-rows-container">${renderSetRows(store, firstId)}</div>
       ${renderRpeGrid('rpe', null)}
       <button type="submit" class="btn primary tap">保存する</button>
-      <p class="hint">RPE は後から編集できます。空のまま保存しても構いません。</p>
+      <p class="hint">RPE は空のまま保存しても構いません。あとから履歴の日別詳細で入力できます。</p>
     </form>
   </main>`;
 }
 
-/** ウエイト系フォームの送信内容を Session + LiftSet[] として保存する。 */
-export function saveLiftSession(store: Store, form: HTMLFormElement): Session {
+/**
+ * ウエイト系フォームの送信内容を Session + LiftSet[] として保存する。
+ * 練習時間が不正なときは何も保存せず null を返す（liftSets も作らない）。
+ */
+export function saveLiftSession(store: Store, form: HTMLFormElement): Session | null {
+  const durationMin = readDurationMin(form, '#l-min');
+  if (durationMin === null) return null;
+
   const fd = new FormData(form);
   const rpeRaw = fd.get('rpe');
   const rpe = rpeRaw === null ? null : Number(rpeRaw);
@@ -186,7 +237,7 @@ export function saveLiftSession(store: Store, form: HTMLFormElement): Session {
     id: sessionId,
     date: form.dataset.date!,
     type: form.dataset.type as SessionType,
-    durationMin: Number(form.querySelector<HTMLInputElement>('#l-min')!.value),
+    durationMin,
     rpe,
     rpeRecordedAt: rpe === null ? undefined : new Date().toISOString(),
   };
@@ -224,11 +275,17 @@ export function bindRecordForm(
   const form = root.querySelector<HTMLFormElement>('#session-form')!;
   const lift = isLiftType(type);
   const minInputId = lift ? '#l-min' : '#s-min';
+  const defaultMin = lift ? DEFAULT_LIFT_MIN : DEFAULT_BASKET_MIN;
 
   root.querySelectorAll<HTMLButtonElement>('[data-min]').forEach((b) => {
     b.addEventListener('click', () => {
       const input = form.querySelector<HTMLInputElement>(minInputId)!;
-      const next = Math.max(0, Number(input.value) + Number(b.dataset.min));
+      const current = Number(input.value);
+      // 全角数字や単位つきの文字列が入っていると Number() は NaN になる。
+      // そのまま加算すると "NaN" を書き戻してしまい、以後 ± を何度押しても
+      // NaN のままで復帰できなくなるため、既定の分数から数え直す。
+      const from = Number.isFinite(current) ? current : defaultMin;
+      const next = Math.max(0, from + Number(b.dataset.min));
       input.value = String(next);
     });
   });
@@ -268,8 +325,12 @@ export function bindRecordForm(
     // 二重送信は起こりえず、一方で disabled にするとフォーカス中のボタンがブラーされ、
     // false に戻してもフォーカスは復帰しない（キーボード／読み上げ利用者が保存の
     // たびに位置を見失う）。Task 15 と同じ理由でここでも disabled にしない。
-    if (lift) saveLiftSession(store, form);
-    else saveSession(store, form);
+    //
+    // 練習時間が不正なときは save 側が null を返す（トーストを出して該当欄に
+    // フォーカスを戻している）。ここで onSaved() を呼ぶと画面が種別選択へ
+    // 戻ってしまい入力内容が消えるので、フォームに留まる。
+    const saved = lift ? saveLiftSession(store, form) : saveSession(store, form);
+    if (saved === null) return;
     onSaved();
   });
 }

@@ -1,5 +1,6 @@
 import type { DayMetric } from '../core/metrics';
 import { acwrBand } from '../core/ewma';
+import { escapeHtml as esc } from './html';
 
 const W = 700;
 const H = 330;
@@ -37,10 +38,6 @@ export function chartGeometry(days: DayMetric[], todayPending: boolean): ChartGe
     yLine: (v) => lineBottom - (lineBottom - lineTop) * (v / maxLine),
     yBar: (v) => barBottom - (barBottom - barTop) * (v / maxBar),
   };
-}
-
-function esc(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 }
 
 export function renderChart(
