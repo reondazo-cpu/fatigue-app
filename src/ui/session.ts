@@ -4,6 +4,7 @@ import { saveStore } from '../db/store';
 import { showToast } from './toast';
 import { renderRpeGrid } from './rpe';
 import { escapeHtml } from './html';
+import { CATEGORIES, CATEGORY_LABELS } from '../core/volume';
 
 export const TYPE_LABELS: Record<SessionType, string> = {
   game: '実戦・ゲーム', basketball: 'バスケ練習', skill: 'シューティング・スキル練',
@@ -116,6 +117,15 @@ function readDurationMin(form: HTMLFormElement, selector: string): number | null
 }
 
 /**
+ * 種目名を検証する。前後の空白を取り除き、空文字なら null を返す
+ * （保存しない、という意味で使う）。
+ */
+export function normalizeExerciseName(raw: string): string | null {
+  const trimmed = raw.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+/**
  * バスケ・コンディショニング系フォームの送信内容を Session として保存する。
  * 練習時間が不正なときは何も保存せず null を返す。
  */
@@ -198,6 +208,9 @@ export function renderLiftForm(store: Store, date: ISODate, type: SessionType): 
   const options = exercises
     .map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)}</option>`)
     .join('');
+  const categoryOptions = CATEGORIES
+    .map((c) => `<option value="${c}"${c === 'other' ? ' selected' : ''}>${CATEGORY_LABELS[c]}</option>`)
+    .join('');
   return `<main class="screen" tabindex="-1">
     <h1 class="label">${TYPE_LABELS[type]}</h1>
     <form id="session-form" data-type="${type}" data-date="${date}">
@@ -212,6 +225,18 @@ export function renderLiftForm(store: Store, date: ISODate, type: SessionType): 
       <div class="field">
         <label for="l-exercise">種目</label>
         <select id="l-exercise" name="exerciseId">${options}</select>
+        <button type="button" class="btn-flat exercise-add-toggle tap" id="add-exercise-toggle"
+          aria-expanded="false">＋ 新しい種目を追加</button>
+        <div class="exercise-add" id="add-exercise-form" hidden>
+          <label class="sr-only" for="new-ex-name">新しい種目名</label>
+          <input id="new-ex-name" type="text" placeholder="種目名" />
+          <label class="sr-only" for="new-ex-category">部位カテゴリ</label>
+          <select id="new-ex-category">${categoryOptions}</select>
+          <div class="exercise-add-actions">
+            <button type="button" class="btn tap" id="add-exercise-confirm">追加</button>
+            <button type="button" class="btn-flat tap" id="add-exercise-cancel">キャンセル</button>
+          </div>
+        </div>
       </div>
       <div class="field" id="set-rows-container">${renderSetRows(store, firstId)}</div>
       ${renderRpeGrid('rpe', null)}

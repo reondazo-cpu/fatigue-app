@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   renderSessionPicker, renderBasketForm, renderLiftForm, renderSetRows,
-  lastSetsFor, isLiftType, isValidSessionType,
+  lastSetsFor, isLiftType, isValidSessionType, normalizeExerciseName,
 } from '../src/ui/session';
 import { emptyStore } from '../src/db/store';
+import { CATEGORIES } from '../src/core/volume';
 import type { LiftSet, Session, SessionType, Store } from '../src/core/types';
 
 const ALL_TYPES: SessionType[] = [
@@ -103,6 +104,27 @@ describe('renderLiftForm', () => {
   });
 });
 
+describe('renderLiftForm（種目の追加UI）', () => {
+  it('種目追加トグルと、閉じた状態の追加フォームを含む', () => {
+    const html = renderLiftForm(emptyStore(), '2026-08-05', 'lift_heavy');
+    expect(html).toMatch(/id="add-exercise-toggle"[^>]*aria-expanded="false"/);
+    expect(html).toMatch(/id="add-exercise-form"[^>]*hidden/);
+    expect(html).toContain('id="new-ex-name"');
+    expect(html).toContain('id="new-ex-category"');
+    expect(html).toContain('id="add-exercise-confirm"');
+    expect(html).toContain('id="add-exercise-cancel"');
+  });
+
+  it('部位カテゴリの選択肢が CATEGORIES と同じ9件、既定選択は「その他」', () => {
+    const html = renderLiftForm(emptyStore(), '2026-08-05', 'lift_heavy');
+    const match = html.match(/<select id="new-ex-category">([\s\S]*?)<\/select>/);
+    expect(match).not.toBeNull();
+    const options = [...match![1]!.matchAll(/<option value="([a-z_]+)"( selected)?>/g)];
+    expect(options.map((o) => o[1])).toEqual(CATEGORIES);
+    expect(options.filter((o) => o[2]).map((o) => o[1])).toEqual(['other']);
+  });
+});
+
 describe('lastSetsFor', () => {
   it('直近のセッションのセット構成のみを setIndex 順で返す', () => {
     const store: Store = {
@@ -197,5 +219,23 @@ describe('isLiftType / isValidSessionType', () => {
     }
     expect(isValidSessionType('unknown')).toBe(false);
     expect(isValidSessionType(undefined)).toBe(false);
+  });
+});
+
+describe('normalizeExerciseName', () => {
+  it('前後の空白を取り除く', () => {
+    expect(normalizeExerciseName('  ケーブルクランチ  ')).toBe('ケーブルクランチ');
+  });
+
+  it('空文字は null を返す', () => {
+    expect(normalizeExerciseName('')).toBeNull();
+  });
+
+  it('空白だけの入力は null を返す', () => {
+    expect(normalizeExerciseName('   ')).toBeNull();
+  });
+
+  it('前後に空白がなければそのまま返す', () => {
+    expect(normalizeExerciseName('サイドプランク')).toBe('サイドプランク');
   });
 });
