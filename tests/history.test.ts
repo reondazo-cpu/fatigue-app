@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { lastDayOfMonth, isValidMonth, isValidDay } from '../src/ui/history';
+import { lastDayOfMonth, isValidMonth, isValidDay, renderDayDetail } from '../src/ui/history';
+import { emptyStore } from '../src/db/store';
+import type { Session, Store } from '../src/core/types';
+
+function withSessions(sessions: Session[]): Store {
+  return { ...emptyStore(), sessions };
+}
 
 describe('lastDayOfMonth', () => {
   it('平月の末日を返す', () => {
@@ -46,5 +52,40 @@ describe('isValidDay', () => {
     expect(isValidDay('2026-08')).toBe(false);
     expect(isValidDay('あ')).toBe(false);
     expect(isValidDay(undefined)).toBe(false);
+  });
+});
+
+describe('renderDayDetail の RPE 遅延入力', () => {
+  it('RPE 未入力のセッションにだけ RPE グリッドを出す', () => {
+    const store = withSessions([
+      { id: 'a', date: '2026-08-05', type: 'basketball', durationMin: 90, rpe: null },
+      { id: 'b', date: '2026-08-05', type: 'lift_heavy', durationMin: 60, rpe: 7 },
+    ]);
+    const html = renderDayDetail(store, '2026-08-05', '2026-08-05');
+    expect(html).toContain('data-rpe-session="a"');
+    expect(html).not.toContain('data-rpe-session="b"');
+    // 入力済みのセッションは従来どおり数値の表示だけ
+    expect(html).toContain('RPE 7');
+    expect(html).toContain('RPE 未入力');
+  });
+
+  it('同じ日に複数の未入力セッションがあっても radio の name が混ざらない', () => {
+    const store = withSessions([
+      { id: 'a', date: '2026-08-05', type: 'basketball', durationMin: 90, rpe: null },
+      { id: 'b', date: '2026-08-05', type: 'conditioning', durationMin: 30, rpe: null },
+    ]);
+    const html = renderDayDetail(store, '2026-08-05', '2026-08-05');
+    expect((html.match(/name="rpe-a"/g) ?? []).length).toBe(11);
+    expect((html.match(/name="rpe-b"/g) ?? []).length).toBe(11);
+    expect(html).not.toContain('name="rpe"');
+  });
+
+  it('RPE がすべて入力済みならグリッドは1つも出ない', () => {
+    const store = withSessions([
+      { id: 'a', date: '2026-08-05', type: 'basketball', durationMin: 90, rpe: 5 },
+    ]);
+    const html = renderDayDetail(store, '2026-08-05', '2026-08-05');
+    expect(html).not.toContain('data-rpe-session');
+    expect(html).not.toContain('rpe-grid');
   });
 });

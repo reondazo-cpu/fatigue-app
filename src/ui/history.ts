@@ -1,9 +1,10 @@
 import type { ISODate, Store } from '../core/types';
-import { computeMetrics } from '../core/metrics';
+import { computeMetrics, hooperIndex } from '../core/metrics';
 import { addDays, eachDay, toISODate, weekdayJa } from '../core/dates';
-import { saveStore } from '../db/store';
+import { isValidISODate, saveStore } from '../db/store';
 import { showToast } from './toast';
 import { TYPE_LABELS } from './session';
+import { renderRpeGrid } from './rpe';
 
 /** 負荷を 0〜4 の5段階に量子化する。最大値はその月の最大負荷。 */
 function level(load: number, max: number): number {
@@ -34,20 +35,11 @@ export function isValidMonth(v: string | undefined): v is string {
 
 /**
  * `#/history` の param が「YYYY-MM-DD」形式で、かつ実在する日付かを判定する。
- * db/store.ts の isValidISODate と同じ考え方（Date に変換して読み戻し、
- * 入力と一致するかで実在性を確認する）だが、公開関数がないためここで独立に持つ。
+ * 形式と実在性の判定そのものは db/store.ts の isValidISODate に委ねる
+ * （読み込み時の検証と URL の検証で判定がずれないよう、実装は1箇所に置く）。
  */
 export function isValidDay(v: string | undefined): v is ISODate {
-  if (v === undefined) return false;
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
-  if (!m) return false;
-  const y = Number(m[1]);
-  const mo = Number(m[2]);
-  const d = Number(m[3]);
-  const t = Date.UTC(y, mo - 1, d);
-  if (Number.isNaN(t)) return false;
-  const dt = new Date(t);
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+  return isValidISODate(v);
 }
 
 export function renderHistory(store: Store, month: string): string {
@@ -95,6 +87,10 @@ export function renderDayDetail(store: Store, date: ISODate, today: ISODate): st
     </main>`;
   }
 
+  // RPE が空のセッションは負荷0のまま残り、ACWR と週総負荷を過小評価し続ける。
+  // 記録フォームが「あとから入力できる」と案内している唯一の入口がここなので、
+  // 未入力のものにだけ RPE グリッドを出す（name はセッションごとに一意にして、
+  // 同じ日に複数のセッションがあっても選択が混ざらないようにする）。
   const rows = sessions.map((s) => `
     <li class="rec">
       <div>
@@ -103,12 +99,14 @@ export function renderDayDetail(store: Store, date: ISODate, today: ISODate): st
       </div>
       <button class="danger tap" data-delete="${s.id}"
         aria-label="このセッションを削除">削除</button>
+      ${s.rpe === null
+        ? `<div class="rec-rpe" data-rpe-session="${s.id}">${renderRpeGrid(`rpe-${s.id}`, null)}</div>`
+        : ''}
     </li>`).join('');
 
   return `<main class="screen" tabindex="-1">
     <h1 class="label">${date} (${weekdayJa(date)})</h1>
-    ${checkin ? `<p class="hint">Hooper 合計 ${
-      checkin.sleepQuality + checkin.stress + checkin.soreness + checkin.fatigue
+    ${checkin ? `<p class="hint">Hooper 合計 ${hooperIndex(checkin)
     } / 睡眠 ${checkin.sleepHours}h</p>` : ''}
     ${sessions.length > 0 ? `<ul class="rec-list">${rows}</ul>` : ''}
   </main>`;
@@ -156,11 +154,32 @@ export function deleteSessionWithUndo(
   undoTimer = window.setTimeout(cleanup, 5000);
 }
 
-/** 日別詳細画面の削除ボタンを配線する。onChange は削除・取り消しのたびに呼ばれる。 */
+/**
+ * 日別詳細画面の削除ボタンと、RPE 未入力セッションの遅延入力を配線する。
+ * onChange は削除・取り消し・RPE の記録のたびに呼ばれる。
+ */
 export function bindDayDetail(root: HTMLElement, store: Store, onChange: () => void): void {
   root.querySelectorAll<HTMLButtonElement>('button[data-delete]').forEach((btn) => {
     btn.addEventListener('click', () => {
       deleteSessionWithUndo(store, btn.dataset.delete!, onChange);
+    });
+  });
+
+  // RPE を後から入れたときは rpeRecordedAt にその時刻を残す。直後入力と
+  // 遅延入力の差を後から検証できるようにするため（設計書の同名の節）。
+  root.querySelectorAll<HTMLElement>('[data-rpe-session]').forEach((box) => {
+    box.addEventListener('change', (e) => {
+      const input = (e.target as HTMLElement | null)?.closest<HTMLInputElement>('input[type="radio"]');
+      if (!input) return;
+      const id = box.dataset.rpeSession!;
+      const rpe = Number(input.value);
+      if (!Number.isFinite(rpe)) return;
+      const recordedAt = new Date().toISOString();
+      store.sessions = store.sessions.map((s) =>
+        s.id === id ? { ...s, rpe, rpeRecordedAt: recordedAt } : s);
+      saveStore(localStorage, store);
+      showToast('RPE を記録しました');
+      onChange();
     });
   });
 }

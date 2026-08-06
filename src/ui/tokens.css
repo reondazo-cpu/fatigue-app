@@ -219,10 +219,14 @@ button { cursor:pointer; touch-action:manipulation; }
 .cal-nav { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
 .cal-nav .btn { text-decoration:none; text-align:center; padding:11px; }
 .rec-list { list-style:none; padding:0; margin:14px 0 0; }
-.rec { display:flex; align-items:center; justify-content:space-between;
+.rec { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
   padding:12px 13px; background:var(--plate); border:1px solid var(--edge);
   border-radius:var(--r); margin-bottom:8px; }
 .rec-detail { display:block; font-size:12px; color:var(--dim); }
+/* RPE 未入力のセッションに出す遅延入力。rpe.ts のグリッドをそのまま使い、
+   横並びの .rec のなかで1行分を丸ごと使うよう折り返す。 */
+.rec-rpe { flex:1 0 100%; margin-top:12px; }
+.rec-rpe .rpe { margin:0; }
 .danger { background:none; border:1px solid var(--red); color:var(--red);
   border-radius:var(--r); padding:0 14px; height:44px; }
 #undo { position:fixed; z-index:var(--z-toast);

@@ -53,8 +53,11 @@ function isFiniteNumber(v: unknown): v is number {
  * 実在する日付であることも確認する。Date.UTC は月日のオーバーフローを
  * 黙って繰り上げてしまう（例: 2026-02-30 → 2026-03-02）ため、
  * 一度 Date に変換してから年月日を読み戻し、入力と一致するかで確認する。
+ *
+ * URL ハッシュ由来の未検証文字列を検証する ui/history.ts の isValidDay も
+ * 同じ判定を必要とするため export する（同一ロジックを2箇所に持たない）。
  */
-function isValidISODate(v: unknown): v is ISODate {
+export function isValidISODate(v: unknown): v is ISODate {
   if (typeof v !== 'string') return false;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
   if (!m) return false;

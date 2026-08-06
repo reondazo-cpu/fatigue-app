@@ -14,7 +14,12 @@ const ITEMS = [
 function defaults(store: Store, date: ISODate) {
   const existing = store.checkins.find((c) => c.date === date);
   if (existing) return existing;
-  const last = [...store.checkins].sort((a, b) => (a.date < b.date ? -1 : 1)).at(-1);
+  // 同値で 0 を返さない比較子は Array.sort の契約違反（comparator(x,y) と
+  // comparator(y,x) がどちらも 1 になる）。同じ日付のチェックインが複数
+  // 紛れ込んだときに順序が実装依存になるため、3値で返す。
+  const last = [...store.checkins]
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .at(-1);
   return {
     sleepQuality: (last?.sleepQuality ?? 4) as Score7,
     stress: (last?.stress ?? 4) as Score7,
