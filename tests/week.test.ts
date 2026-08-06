@@ -64,3 +64,18 @@ describe('renderWeek の「バスケ : ウエイト」分類', () => {
     expect(widths.reduce((a, b) => a + b, 0)).toBe(100);
   });
 });
+
+describe('renderWeek の部位別ボリューム表示', () => {
+  it('カテゴリの日本語ラベルが CATEGORY_LABELS の文言で出る', () => {
+    const st: Store = {
+      ...emptyStore(),
+      sessions: [s(FIRST, 'lift_heavy', 6, 60)],
+      exercises: [{ id: 'sq', name: 'バックスクワット', category: 'quad', isArchived: false }],
+      liftSets: [
+        { id: 'l1', sessionId: `${FIRST}-lift_heavy`, exerciseId: 'sq', setIndex: 0, weightKg: 100, reps: 5 },
+      ],
+    };
+    const html = renderWeek(st, TODAY);
+    expect(html).toContain('大腿四頭筋');
+  });
+});

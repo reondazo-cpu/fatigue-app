@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  CATEGORIES, volumeLoad, estimated1RM, volumeByCategory, lowerBodyVolume,
+  CATEGORIES, CATEGORY_LABELS, volumeLoad, estimated1RM, volumeByCategory, lowerBodyVolume,
 } from '../src/core/volume';
 import type { Exercise, LiftSet } from '../src/core/types';
 
@@ -83,5 +83,16 @@ describe('lowerBodyVolume', () => {
     );
     // quad 500 + hamstring 400 + glute 0 + calf 0 + full 180 * 0.5 = 990
     expect(lowerBodyVolume(out)).toBe(990);
+  });
+});
+
+describe('CATEGORY_LABELS', () => {
+  it('CATEGORIES の9件すべてに日本語ラベルを持つ', () => {
+    expect(Object.keys(CATEGORY_LABELS).sort()).toEqual([...CATEGORIES].sort());
+  });
+
+  it('代表的なカテゴリの文言が正しい', () => {
+    expect(CATEGORY_LABELS.quad).toBe('大腿四頭筋');
+    expect(CATEGORY_LABELS.other).toBe('その他');
   });
 });
