@@ -54,7 +54,14 @@ export function renderWeek(store: Store, today: ISODate): string {
   // 未知の種別（load.ts が係数1.0で拾う）もここに入り、どこにも数えられない負荷が
   // 出ないようにする。
   const other = Math.max(0, total - basket - lift);
-  const hasOther = other > 0;
+  // 「その他」を出すかどうかは残余の大小ではなく、その種別のセッションが
+  // 実際に在るかで決める。total は computeMetrics 由来（日付ごとに集計してから
+  // 日順に加算）、basket / lift は store.sessions の並び順で加算するため、
+  // 同じ値の集合でも加算順が違い 1 ULP 程度の残余が残る。`other > 0` で
+  // 判定すると、conditioning / recovery が1件も無い週でも見出し・aria-label・
+  // ヒント文の3箇所が「その他 0%」という実在しない区分を告げてしまう
+  // （再レビュアーの実測でランダムな週 20,000 件中 31件で発生）。
+  const hasOther = inWeek.some((s) => !BASKET_TYPES.has(s.type) && !LIFT_TYPES.has(s.type));
 
   const pct = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
   const basketPct = pct(basket);
