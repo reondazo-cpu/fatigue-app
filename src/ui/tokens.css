@@ -1,3 +1,5 @@
+@import "./fonts.css";
+
 :root {
   --ground:#0F1417; --plate:#171D21; --plate-2:#1E262B; --edge:#262F35;
   --ink:#E8EDEF; --dim:#8A959C; --faint:#828E95;

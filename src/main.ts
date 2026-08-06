@@ -89,3 +89,11 @@ function render(route: Route): void {
 render(currentRoute());
 onRouteChange(render);
 console.log('sessions:', store.sessions.length);
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // 登録に失敗してもアプリ自体は動く。データはローカルにあるため。
+    });
+  });
+}

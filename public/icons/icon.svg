@@ -1,0 +1,30 @@
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!-- 背景: アプリのダークテーマと同じ配色（ground） -->
+  <rect width="512" height="512" fill="#0F1417"/>
+
+  <!-- 急性線と慢性線が「開いていく」形そのものを図案にする。
+       すべての図形は maskable 用に中央80%の安全域（x/y とも 51.2〜460.8）に収める。 -->
+
+  <!-- 開き（急性>慢性）を示す面。控えめな塗り -->
+  <path d="M80,344 C180,300 300,200 432,120 L432,296 C300,318 180,330 80,344 Z"
+        fill="#E8EDEF" opacity="0.08"/>
+
+  <!-- 慢性線: 破線、ゆるやかな上昇 -->
+  <path d="M80,344 C180,330 300,318 432,296"
+        stroke="#8A959C" stroke-width="18" fill="none"
+        stroke-linecap="round" stroke-dasharray="26 22"/>
+
+  <!-- 急性線: 実線、急な上昇 -->
+  <path d="M80,344 C180,300 300,200 432,120"
+        stroke="#E8EDEF" stroke-width="20" fill="none"
+        stroke-linecap="round"/>
+
+  <!-- 起点（共通の始点） -->
+  <circle cx="80" cy="344" r="11" fill="#8A959C"/>
+
+  <!-- 慢性線の終点: 輪 -->
+  <circle cx="432" cy="296" r="14" fill="none" stroke="#8A959C" stroke-width="10"/>
+
+  <!-- 急性線の終点: 塗り -->
+  <circle cx="432" cy="120" r="16" fill="#E8EDEF"/>
+</svg>
