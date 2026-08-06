@@ -1,7 +1,8 @@
-import type { ExerciseCategory, ISODate, Store } from '../core/types';
-import { computeMetrics } from '../core/metrics';
+import type { ExerciseCategory, ISODate, SessionType, Store } from '../core/types';
+import { computeMetrics, MIN_DAYS_FOR_MONOTONY } from '../core/metrics';
 import { sessionLoad } from '../core/load';
 import { CATEGORIES, volumeByCategory } from '../core/volume';
+import { LIFT_TYPES } from './session';
 
 const CAT_LABELS: Record<ExerciseCategory, string> = {
   quad: '大腿四頭筋', hamstring: 'ハムストリング', glute: '臀部', calf: '下腿',
@@ -9,16 +10,24 @@ const CAT_LABELS: Record<ExerciseCategory, string> = {
   full: '全身', other: 'その他',
 };
 
-const BASKET_TYPES = new Set(['game', 'basketball', 'skill']);
+/**
+ * バスケ系の種別。ウエイト系は session.ts の LIFT_TYPES を唯一の出典として
+ * import する（ここで独自の一覧を持つと、7種別のうち conditioning と recovery が
+ * 「ウエイト」に混ざる、といった取りこぼしが起きる。実際に起きていた）。
+ * どちらにも属さない種別は「その他」として3つ目の区分にまとめる。
+ */
+const BASKET_TYPES: ReadonlySet<SessionType> = new Set<SessionType>([
+  'game', 'basketball', 'skill',
+]);
 
 export function renderWeek(store: Store, today: ISODate): string {
   const all = computeMetrics(store, today);
-  if (all.length < 7) {
+  if (all.length < MIN_DAYS_FOR_MONOTONY) {
     return `<main class="screen" tabindex="-1">
       <h1 class="label">週次レビュー</h1>
       <div class="empty">
         <p class="empty-title">まだ1週間分のデータがありません</p>
-        <p class="hint">あと${7 - all.length}日分の記録で週次の集計が出ます。</p>
+        <p class="hint">あと${MIN_DAYS_FOR_MONOTONY - all.length}日分の記録で週次の集計が出ます。</p>
       </div>
     </main>`;
   }
@@ -37,10 +46,22 @@ export function renderWeek(store: Store, today: ISODate): string {
   const k = store.settings.typeCoefficients;
   // sessionLoad を使う（未知の種別で係数が undefined になっても NaN にならない）。
   // これにより total（computeMetrics 由来）との整合も保証される。
-  const basket = inWeek.filter((s) => BASKET_TYPES.has(s.type))
-    .reduce((a, s) => a + sessionLoad(s, k), 0);
-  const lift = total - basket;
-  const basketPct = total > 0 ? Math.round((basket / total) * 100) : 0;
+  const sumLoad = (pred: (t: SessionType) => boolean) =>
+    inWeek.filter((s) => pred(s.type)).reduce((a, s) => a + sessionLoad(s, k), 0);
+  const basket = sumLoad((t) => BASKET_TYPES.has(t));
+  const lift = sumLoad((t) => LIFT_TYPES.has(t));
+  // 残余をその他にすることで3つの合計は必ず total と一致する。手編集 JSON 由来の
+  // 未知の種別（load.ts が係数1.0で拾う）もここに入り、どこにも数えられない負荷が
+  // 出ないようにする。
+  const other = Math.max(0, total - basket - lift);
+  const hasOther = other > 0;
+
+  const pct = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
+  const basketPct = pct(basket);
+  const otherPct = hasOther ? pct(other) : 0;
+  // 丸め誤差は帯の幅がそろうようウエイト側で吸収する。その他が0のときは
+  // otherPct も 0 なので、従来どおりの2分割（basketPct と 100-basketPct）になる。
+  const liftPct = Math.max(0, 100 - basketPct - otherPct);
 
   const weekSessionIds = new Set(inWeek.map((s) => s.id));
   const weekSets = store.liftSets.filter((s) => weekSessionIds.has(s.sessionId));
@@ -88,14 +109,21 @@ export function renderWeek(store: Store, today: ISODate): string {
       </div>
     </div>
 
-    <h2 class="label section">バスケ : ウエイト</h2>
+    <h2 class="label section">バスケ : ウエイト${hasOther ? ' : その他' : ''}</h2>
     <div class="split" role="img"
-      aria-label="週総負荷のうちバスケが${basketPct}パーセント、ウエイトが${100 - basketPct}パーセント">
+      aria-label="週総負荷のうちバスケが${basketPct}パーセント、ウエイトが${liftPct}パーセント${
+        hasOther ? `、その他が${otherPct}パーセント` : ''}">
       <i class="split-a" style="width:${basketPct}%"></i>
-      <i class="split-b" style="width:${100 - basketPct}%"></i>
+      <i class="split-b" style="width:${liftPct}%"></i>
+      ${hasOther ? `<i class="split-c" style="width:${otherPct}%"></i>` : ''}
     </div>
     <p class="hint">バスケ ${basketPct}% (${Math.round(basket).toLocaleString()} AU) /
-      ウエイト ${100 - basketPct}% (${Math.round(lift).toLocaleString()} AU)</p>
+      ウエイト ${liftPct}% (${Math.round(lift).toLocaleString()} AU)${hasOther
+        ? ` / その他 ${otherPct}% (${Math.round(other).toLocaleString()} AU)`
+        : ''}<br>
+      バスケは実戦・バスケ練習・スキル練、ウエイトは高強度と中〜高レップ。${hasOther
+        ? 'その他はコンディショニングとリカバリーです。'
+        : ''}</p>
 
     <h2 class="label section">部位別ボリューム（前週比）</h2>
     ${bars || '<p class="hint">今週のウエイト記録はありません。</p>'}
