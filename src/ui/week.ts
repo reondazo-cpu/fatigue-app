@@ -1,14 +1,8 @@
-import type { ExerciseCategory, ISODate, SessionType, Store } from '../core/types';
+import type { ISODate, SessionType, Store } from '../core/types';
 import { computeMetrics, MIN_DAYS_FOR_MONOTONY } from '../core/metrics';
 import { sessionLoad } from '../core/load';
-import { CATEGORIES, volumeByCategory } from '../core/volume';
+import { CATEGORIES, CATEGORY_LABELS, volumeByCategory } from '../core/volume';
 import { LIFT_TYPES } from './session';
-
-const CAT_LABELS: Record<ExerciseCategory, string> = {
-  quad: '大腿四頭筋', hamstring: 'ハムストリング', glute: '臀部', calf: '下腿',
-  upper_push: '上肢プッシュ', upper_pull: '上肢プル', core: '体幹',
-  full: '全身', other: 'その他',
-};
 
 /**
  * バスケ系の種別。ウエイト系は session.ts の LIFT_TYPES を唯一の出典として
@@ -84,7 +78,7 @@ export function renderWeek(store: Store, today: ISODate): string {
   const bars = CATEGORIES.filter((c) => byCat[c] > 0 || prevByCat[c] > 0).map((c) => {
     const d = prevByCat[c] > 0 ? Math.round((byCat[c] / prevByCat[c] - 1) * 100) : null;
     return `<div class="vl-row">
-      <span class="vl-name">${CAT_LABELS[c]}</span>
+      <span class="vl-name">${CATEGORY_LABELS[c]}</span>
       <span class="vl-bar"><i style="width:${(byCat[c] / maxVl * 100).toFixed(1)}%"></i></span>
       <span class="num vl-val">${Math.round(byCat[c]).toLocaleString()}</span>
       <span class="num vl-delta">${d === null ? '' : `${d >= 0 ? '+' : ''}${d}%`}</span>

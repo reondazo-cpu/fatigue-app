@@ -5,6 +5,12 @@ export const CATEGORIES: ExerciseCategory[] = [
   'upper_push', 'upper_pull', 'core', 'full', 'other',
 ];
 
+export const CATEGORY_LABELS: Record<ExerciseCategory, string> = {
+  quad: '大腿四頭筋', hamstring: 'ハムストリング', glute: '臀部', calf: '下腿',
+  upper_push: '上肢プッシュ', upper_pull: '上肢プル', core: '体幹',
+  full: '全身', other: 'その他',
+};
+
 export function volumeLoad(set: LiftSet): number {
   return set.weightKg * set.reps;
 }
