@@ -5,7 +5,7 @@ import {
 } from '../src/db/store';
 import type { SaveResult } from '../src/db/store';
 import { PRESET_EXERCISES } from '../src/db/presets';
-import { volumeByCategory } from '../src/core/volume';
+import { CATEGORIES, volumeByCategory } from '../src/core/volume';
 import { computeMetrics } from '../src/core/metrics';
 
 /** setItem が常に例外を投げる Storage。保存失敗のシミュレーション用。 */
@@ -592,5 +592,22 @@ describe('PRESET_EXERCISES', () => {
   it('種目名が重複しない', () => {
     const names = PRESET_EXERCISES.map((e) => e.name);
     expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe('EXERCISE_CATEGORIES と CATEGORIES の一貫性', () => {
+  it('normalizeStore は CATEGORIES の全カテゴリを受け入れる', () => {
+    for (const cat of CATEGORIES) {
+      const drops = emptyDropCounts();
+      const raw = {
+        version: 1,
+        exercises: [{ id: 'e1', name: 'テスト種目', category: cat, isArchived: false }],
+      };
+      const store = normalizeStore(raw, drops);
+      expect(store).not.toBeNull();
+      expect(drops.exercises).toBe(0);
+      expect(store!.exercises).toHaveLength(1);
+      expect(store!.exercises[0]!.category).toBe(cat);
+    }
   });
 });

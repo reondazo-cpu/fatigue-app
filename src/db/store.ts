@@ -4,6 +4,7 @@ import type {
   ReadinessWeights, Score7, Session, SessionType, Settings, Store,
 } from '../core/types';
 import { newId } from '../core/id';
+import { CATEGORIES } from '../core/volume';
 import { PRESET_EXERCISES } from './presets';
 
 export const STORAGE_KEY = 'baseline.v1';
@@ -76,10 +77,7 @@ function clampScore7(v: number): Score7 {
   return Math.min(7, Math.max(1, r)) as Score7;
 }
 
-const EXERCISE_CATEGORIES: ReadonlySet<string> = new Set<ExerciseCategory>([
-  'quad', 'hamstring', 'glute', 'calf',
-  'upper_push', 'upper_pull', 'core', 'full', 'other',
-]);
+const EXERCISE_CATEGORIES: ReadonlySet<string> = new Set<string>(CATEGORIES);
 
 const JUMP_TEST_TYPES: ReadonlySet<string> = new Set(['cmj', 'sj', 'approach']);
 

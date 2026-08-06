@@ -91,9 +91,8 @@ private な `CAT_LABELS` としてのみ存在する。このアプリは過去�
 
 ## 7. 守るべき既存の作法
 
-- 種目名は `escapeHtml`（`src/ui/html.ts`）を通して `<option>` に埋め込む（既存の
-  種目名表示と同じ扱い。ユーザーの自由入力が初めて `<option>` に到達する経路になるため、
-  ここは既存の防御をそのまま適用するだけで新しい対応は不要）
+- 新しく追加した種目名は `document.createElement('option')` と `option.textContent` で
+  DOM に反映する（`textContent` はテキストとしてそのまま挿入されるため、`escapeHtml` は不要）。
 - ID は `newId()`（`src/core/id.ts`）を使う
 - `saveStore` の戻り値は無視してよい（`setSaveErrorHandler` が失敗を拾う）
 - 送信・追加ボタンを `disabled` にしない（`disabled` はフォーカスを失わせ、
