@@ -1,6 +1,6 @@
 import type { ISODate, Store } from '../core/types';
 import type { DayMetric } from '../core/metrics';
-import { computeMetrics } from '../core/metrics';
+import { computeMetrics, MIN_DAYS_FOR_ACWR } from '../core/metrics';
 import { acwrBand } from '../core/ewma';
 import { readinessStatus } from '../core/readiness';
 import { renderChart } from './chart';
@@ -9,16 +9,23 @@ import { weekdayJa, diffDays } from '../core/dates';
 const WINDOW_DAYS = 28;
 
 /**
- * main.ts が bindDashboard に渡す days を、renderDashboard 内部と同じ
- * 定義（直近28日分）で作るための共有ヘルパ。WINDOW_DAYS を main.ts 側に
- * 重複させないためにここで公開する。
+ * 直近の renderDashboard が実際に描画に使った days（直近28日分）。
+ *
+ * computeMetrics は記録日数に比例して重くなるため、1回の描画で2度走らせない。
+ * main.ts の render() は「renderScreen で HTML を作る → DOM に挿入する →
+ * bindDashboard を呼ぶ」を同期で行うので、bindDashboard の直前に
+ * renderDashboard が必ず実行されており、この控えは常にその描画のものになる。
+ * WINDOW_DAYS を main.ts 側に重複させないためにも、ここから取り出す。
  */
-export function dashboardDays(store: Store, today: ISODate): DayMetric[] {
-  return computeMetrics(store, today).slice(-WINDOW_DAYS);
+let lastDays: DayMetric[] = [];
+
+export function lastDashboardDays(): DayMetric[] {
+  return lastDays;
 }
 
 export function renderDashboard(store: Store, today: ISODate): string {
   const all = computeMetrics(store, today);
+  lastDays = all.slice(-WINDOW_DAYS);
 
   // 記録が1件もない場合の空状態
   if (all.length === 0) {
@@ -31,11 +38,13 @@ export function renderDashboard(store: Store, today: ISODate): string {
     </main>`;
   }
 
-  const days = all.slice(-WINDOW_DAYS);
+  const days = lastDays;
   const last = all.at(-1)!;
   // metrics.ts と同じ数え方（最古の記録日が1日目）。ここがずれると表示だけ1日食い違う。
   const recordedDays = diffDays(all[0]!.date, today) + 1;
-  const daysUntilBaseline = recordedDays >= 28 ? null : 28 - recordedDays;
+  const daysUntilBaseline = recordedDays >= MIN_DAYS_FOR_ACWR
+    ? null
+    : MIN_DAYS_FOR_ACWR - recordedDays;
   const todayPending = last.load === 0;
 
   const chart = renderChart(days, { pending: todayPending, daysUntilBaseline });
@@ -61,8 +70,12 @@ export function renderDashboard(store: Store, today: ISODate): string {
   const readinessCell = last.readiness === null
     ? `<span class="val">—</span>`
     : (() => {
-        const st = readinessStatus(last.readiness);
-        return `<span class="val num">${Math.round(last.readiness)}<span class="unit">/100</span></span>
+        // 表示する数値と帯（Green/Yellow/Orange/Red）は必ず同じ値から決める。
+        // 生値で帯を判定すると、49.6 を「50 / 100」と表示しながら Orange の帯
+        // （閾値は50以上が Yellow）を出す、という食い違いが起きる。
+        const shown = Math.round(last.readiness);
+        const st = readinessStatus(shown);
+        return `<span class="val num">${shown}<span class="unit">/100</span></span>
           <span class="ro-tag" style="color:var(--${st.color})">${st.label}</span>`;
       })();
 

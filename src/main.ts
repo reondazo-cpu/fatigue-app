@@ -10,7 +10,7 @@ import {
   renderSessionPicker, renderBasketForm, renderLiftForm,
   bindRecordForm, isLiftType, isValidSessionType,
 } from './ui/session';
-import { renderDashboard, bindDashboard, dashboardDays } from './ui/dashboard';
+import { renderDashboard, bindDashboard, lastDashboardDays } from './ui/dashboard';
 import {
   renderHistory, renderDayDetail, bindDayDetail, isValidMonth, isValidDay,
 } from './ui/history';
@@ -62,8 +62,10 @@ function render(route: Route): void {
   if (main) (main as HTMLElement).focus();
   // home（ダッシュボード）はグラフのタップと数値テーブル切替の配線が必要。
   // DOM 挿入後に行う。
+  // days は直前の renderDashboard が使ったものをそのまま受け取る。
+  // ここで computeMetrics をもう一度回すと、1描画で重い計算が2回走る。
   if (route.name === 'home') {
-    bindDashboard(app, store, dashboardDays(store, toISODate(new Date())));
+    bindDashboard(app, store, lastDashboardDays());
   }
   // checkin 画面は入力ハンドラの配線が必要。DOM 挿入後に行う。
   if (route.name === 'checkin') {
