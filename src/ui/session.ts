@@ -1,4 +1,4 @@
-import type { ISODate, LiftSet, Session, SessionType, Store } from '../core/types';
+import type { Exercise, ExerciseCategory, ISODate, LiftSet, Session, SessionType, Store } from '../core/types';
 import { newId } from '../core/id';
 import { saveStore } from '../db/store';
 import { showToast } from './toast';
@@ -342,6 +342,8 @@ export function bindRecordForm(
         rowsEl.innerHTML = renderSetRowsInner(values.length > 0 ? values : [{ weightKg: 0, reps: 0 }]);
       }
     });
+
+    bindExerciseAdd(root, store, select, container);
   }
 
   form.addEventListener('submit', (e) => {
@@ -357,5 +359,72 @@ export function bindRecordForm(
     const saved = lift ? saveLiftSession(store, form) : saveSession(store, form);
     if (saved === null) return;
     onSaved();
+  });
+}
+
+/**
+ * 種目の手入力追加。トグルボタンで開閉し、「追加」を押すと store.exercises に
+ * 確定保存して種目セレクトへ反映する（そのセッション自体を保存しなくても、
+ * 次回からすぐ選べるようにするため）。開閉・キャンセル・追加成功のいずれも
+ * closeAddForm に集約し、フォーカスは必ずトグルボタンへ戻す（保存ボタンを
+ * disabled にしないのと同じ理由で、フォーカスの行き先を失わせないため）。
+ */
+function bindExerciseAdd(
+  root: HTMLElement, store: Store, select: HTMLSelectElement, setRowsContainer: HTMLElement,
+): void {
+  const toggle = root.querySelector<HTMLButtonElement>('#add-exercise-toggle')!;
+  const addForm = root.querySelector<HTMLElement>('#add-exercise-form')!;
+  const nameInput = root.querySelector<HTMLInputElement>('#new-ex-name')!;
+  const categorySelect = root.querySelector<HTMLSelectElement>('#new-ex-category')!;
+
+  const resetInputs = () => {
+    nameInput.value = '';
+    categorySelect.value = 'other';
+  };
+
+  const closeAddForm = () => {
+    addForm.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.focus();
+  };
+
+  toggle.addEventListener('click', () => {
+    const opening = addForm.hidden;
+    addForm.hidden = !opening;
+    toggle.setAttribute('aria-expanded', String(opening));
+    if (opening) nameInput.focus();
+    else toggle.focus();
+  });
+
+  root.querySelector<HTMLButtonElement>('#add-exercise-cancel')!.addEventListener('click', () => {
+    resetInputs();
+    closeAddForm();
+  });
+
+  root.querySelector<HTMLButtonElement>('#add-exercise-confirm')!.addEventListener('click', () => {
+    const name = normalizeExerciseName(nameInput.value);
+    if (name === null) {
+      showToast('種目名を入力してください');
+      nameInput.focus();
+      return;
+    }
+    const exercise: Exercise = {
+      id: newId(), name, category: categorySelect.value as ExerciseCategory, isArchived: false,
+    };
+    store.exercises = [...store.exercises, exercise];
+    saveStore(localStorage, store);
+    showToast('種目を追加しました');
+
+    // innerHTML ではなく DOM プロパティで組み立てるため、種目名のエスケープは不要
+    // （textContent はテキストとしてそのまま挿入され、HTML として解釈されない）。
+    const option = document.createElement('option');
+    option.value = exercise.id;
+    option.textContent = exercise.name;
+    select.appendChild(option);
+    select.value = exercise.id;
+    setRowsContainer.innerHTML = renderSetRows(store, exercise.id);
+
+    resetInputs();
+    closeAddForm();
   });
 }
