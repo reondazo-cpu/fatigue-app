@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: './',
+  base: '/fatigue-app/',
   build: {
     rollupOptions: {
       input: { main: 'index.html', sw: 'src/sw.ts' },
