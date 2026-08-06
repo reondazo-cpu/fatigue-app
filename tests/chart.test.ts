@@ -67,6 +67,25 @@ describe('renderChart', () => {
     expect(svg).toMatch(/aria-label="[^"]*ACWR/);
   });
 
+  it('pending のとき、末日だけが破線の枠になり日付リンクを持たない', () => {
+    // 当日はまだ記録が確定していないことを示す破線バー。この分岐を通さないと
+    // 「当日だけ棒が実線で描かれる」退行に気づけない。
+    const pending = renderChart(days, { pending: true, daysUntilBaseline: null });
+    const normal = renderChart(days, { pending: false, daysUntilBaseline: null });
+
+    expect(pending).toContain('class="bar pending"');
+    expect(pending).toContain('stroke-dasharray="2 2"');
+    expect((pending.match(/class="bar pending"/g) ?? []).length).toBe(1);
+    expect(normal).not.toContain('class="bar pending"');
+
+    // 破線バーは data-date を持たない（棒からの遷移対象にしない）ので、
+    // 日付つきの棒がちょうど1本ぶん減る。透明なヒット領域は全日ぶん残る。
+    const withDate = (s: string) => (s.match(/class="bar(?: rest)?" data-date/g) ?? []).length;
+    expect(withDate(pending)).toBe(withDate(normal) - 1);
+    expect((pending.match(/class="hit" data-date/g) ?? []).length).toBe(days.length);
+    expect(pending).not.toContain('NaN');
+  });
+
   it('データが空でも例外を投げない', () => {
     expect(() => renderChart([], { pending: false, daysUntilBaseline: 28 })).not.toThrow();
   });

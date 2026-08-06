@@ -162,25 +162,36 @@ export function bindSettings(root: HTMLElement, store: Store, onChange: () => vo
     fileInput.click();
   });
 
+  // file.text() は端末側の事情（ファイルが移動・削除された、読み取り権限が
+  // 落ちた等）で reject しうる。catch しないと unhandled rejection になり、
+  // input.value も戻らないため「押しても何も起きない」状態になる
+  // （同じファイルを選び直しても change が発火しない）。
   fileInput.addEventListener('change', async (e) => {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    const result = importJson(await file.text());
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      input.value = '';
+      showToast('ファイルを読み込めませんでした。もう一度選び直してください');
+      return;
+    }
+    // 同じファイルを選び直しても change が発火するよう、常にリセットする。
+    // onChange() で DOM ごと差し替わる前に戻しておく。
+    input.value = '';
+
+    const result = importJson(text);
     if (!result.ok) {
       showToast(result.error);
-      input.value = '';
       return;
     }
-    if (!confirm('現在のデータを読み込んだ内容で置き換えます。よろしいですか。')) {
-      input.value = '';
-      return;
-    }
+    if (!confirm('現在のデータを読み込んだ内容で置き換えます。よろしいですか。')) return;
+
     Object.assign(store, result.store);
     saveStore(localStorage, store);
     showToast('データを読み込みました');
-    // 同じファイルを選び直しても change が発火するよう、常にリセットする。
-    input.value = '';
     onChange();
   });
 }

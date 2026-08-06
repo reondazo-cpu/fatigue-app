@@ -47,6 +47,26 @@ describe('reallocateWeights', () => {
     })).toBeNull();
   });
 
+  it('測定がある項目の重みが全部 0 なら null（0 除算を作らない）', () => {
+    // 設定画面の「すべての重みが 0 だとレディネスを計算できません」という
+    // 検証と対になる分岐。presentAbs === 0 のまま割ると全項目が NaN になり、
+    // readinessScore が NaN を返して画面に NaN が出る。
+    const allZero = { hooper: 0, sleepHours: 0, cmj: 0, acwrDeviation: 0, monotony: 0 };
+    expect(reallocateWeights(allZero, allPresent)).toBeNull();
+    expect(readinessScore(allPresent, allZero)).toBeNull();
+
+    // 測定がある項目「だけ」が 0 のときも同じ（欠損側に重みが残っていても救えない）
+    const onlyCmjWeighted = {
+      hooper: 0, sleepHours: 0, cmj: 0.9, acwrDeviation: 0, monotony: 0,
+    };
+    const cmjMissing: ReadinessInputs = { ...allPresent, cmj: null };
+    expect(reallocateWeights(onlyCmjWeighted, cmjMissing)).toBeNull();
+    expect(readinessScore(cmjMissing, onlyCmjWeighted)).toBeNull();
+
+    // 逆に、測定がある項目に重みが1つでも残っていれば算出できる
+    expect(reallocateWeights(onlyCmjWeighted, allPresent)).not.toBeNull();
+  });
+
   it('入力の重みの合計が 1.00 でなくても出力は 1.00 になる', () => {
     // 全デフォルト重みを2倍（合計 2.00）
     const doubledWeights = {

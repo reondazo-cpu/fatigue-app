@@ -60,16 +60,37 @@ describe('computeMetrics', () => {
     const out = computeMetrics(st, addDays('2026-07-01', 27));
     const last = out.at(-1)!;
     expect(last.acwr).not.toBeNull();
-    expect(last.acwr!).toBeGreaterThan(0);
-    expect(last.acwr!).toBeCloseTo(last.acute / last.chronic, 10);
+    // 期待値は数値で直書きする。`last.acute / last.chronic` と比べると
+    // 実装と同じ式になり、EWMA の係数が変わっても通ってしまう（恒真）。
+    // 540 AU（1.0 × RPE6 × 90分）を隔日で14回入れたときの28日目の値。
+    expect(last.acute).toBeCloseTo(231.3550976543, 9);
+    expect(last.chronic).toBeCloseTo(225.1837795826, 9);
+    expect(last.acwr!).toBeCloseTo(1.0274056954, 9);
   });
 
-  it('ACWR が null の日はレディネスも null', () => {
+  it('Zスコアが出せる日でも、ACWR がまだ null ならレディネスも null', () => {
+    // metrics.ts の `acwr === null ? null : readinessScore(...)` を固定する。
+    // チェックインを1件だけにすると z が全部 null になって別経路で null に
+    // なってしまい、この規則を消してもテストが通る。そうならないよう、
+    // MIN_SAMPLES_FOR_Z(=10) を超える連続チェックインを入れて z を成立させる。
     const st = emptyStore();
     st.sessions = [session('2026-08-01', 6, 90)];
-    st.checkins = [checkin('2026-08-01', 3)];
-    const out = computeMetrics(st, '2026-08-02');
-    expect(out.at(-1)!.readiness).toBeNull();
+    const checkins = (n: number) => Array.from({ length: n }, (_, i) =>
+      checkin(addDays('2026-08-01', i), ((i % 7) + 1) as 1|2|3|4|5|6|7, 6 + (i % 3)));
+
+    // 経過20日目: z の材料は揃っているが ACWR はまだ立たない
+    st.checkins = checkins(20);
+    const at20 = computeMetrics(st, addDays('2026-08-01', 19)).at(-1)!;
+    expect(at20.hooperIndex).not.toBeNull();
+    expect(at20.acwr).toBeNull();
+    expect(at20.readiness).toBeNull();
+
+    // 経過28日目: 同じ材料のまま ACWR が立つとレディネスも出る
+    // （= 上の null は「z が無いから」ではなく「ACWR が null だから」）
+    st.checkins = checkins(28);
+    const at28 = computeMetrics(st, addDays('2026-08-01', 27)).at(-1)!;
+    expect(at28.acwr).not.toBeNull();
+    expect(at28.readiness).not.toBeNull();
   });
 
   it('係数を変えると過去分も再計算される', () => {
@@ -105,17 +126,22 @@ describe('cmjDeviationPct', () => {
     expect(cmjDeviationPct([], '2026-08-01')).toBeNull();
   });
 
-  it('同じ日に複数のCMJ測定があっても破綻しない（安定ソートで末尾の測定が最新扱いになる）', () => {
-    const tests = [
-      jt('2026-07-01', 60), jt('2026-07-10', 58),
-      jt('2026-08-01', 50), jt('2026-08-01', 52),
-    ];
-    const result = cmjDeviationPct(tests, '2026-08-01');
-    // 最新扱いは同日内で後ろに並ぶ 52。07-01 は直近30日窓(<30)から外れるため、
-    // ベースラインは [58, 50] の中央値54。
-    expect(result).not.toBeNull();
-    expect(Number.isFinite(result)).toBe(true);
-    expect(result).toBeCloseTo((52 / 54 - 1) * 100, 6);
+  it('同じ日に複数のCMJ測定があるときは、配列の後ろにあるものが最新として扱われる', () => {
+    // 同日 2件の並び順だけを入れ替えて、選ばれる「最新」が入れ替わることを
+    // 直接確かめる。日付だけを見るテストにすると、ソートが安定でも不安定でも
+    // 同じ結果になりうる入力があり、退行を検知できない（実測で確認済み）。
+    // 直近30日窓(<30)からは 07-01 が外れるため、ベースラインは残る2件の中央値。
+    const head = [jt('2026-07-01', 60), jt('2026-07-10', 58)];
+
+    // 末尾が 52 → 最新は 52、ベースラインは [58, 50] の中央値 54
+    const a = cmjDeviationPct([...head, jt('2026-08-01', 50), jt('2026-08-01', 52)], '2026-08-01');
+    expect(a).toBeCloseTo((52 / 54 - 1) * 100, 10);
+
+    // 並びを入れ替えると末尾は 50 → 最新は 50、ベースラインは [58, 52] の中央値 55
+    const b = cmjDeviationPct([...head, jt('2026-08-01', 52), jt('2026-08-01', 50)], '2026-08-01');
+    expect(b).toBeCloseTo((50 / 55 - 1) * 100, 10);
+
+    expect(a).not.toBeCloseTo(b!, 6);
   });
 
   it('過去の測定に最新と同じ高さの値が複数あっても、除外されるのは最新自身（参照）だけ', () => {

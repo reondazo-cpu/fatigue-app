@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { volumeLoad, estimated1RM, volumeByCategory, lowerBodyVolume } from '../src/core/volume';
+import {
+  CATEGORIES, volumeLoad, estimated1RM, volumeByCategory, lowerBodyVolume,
+} from '../src/core/volume';
 import type { Exercise, LiftSet } from '../src/core/types';
 
 const exercises: Exercise[] = [
@@ -40,6 +42,36 @@ describe('volumeByCategory', () => {
   it('未登録の種目は other に入れる', () => {
     const out = volumeByCategory([set('unknown', 50, 10)], exercises);
     expect(out.other).toBe(500);
+  });
+
+  it('CATEGORIES の9キーを常にすべて持つ（欠けると lowerBodyVolume が NaN になる）', () => {
+    // lowerBodyVolume は byCat.quad + ... と直接足すため、キーが1つでも
+    // 欠けると undefined を足して NaN になり、metrics.ts の lowerVl7d と
+    // 56日ベースライン、そこから出る助言まで丸ごと壊れる。
+    // ここが CATEGORIES の欠落を検知する唯一の防壁。
+    const expected = [
+      'quad', 'hamstring', 'glute', 'calf',
+      'upper_push', 'upper_pull', 'core', 'full', 'other',
+    ];
+    expect([...CATEGORIES].sort()).toEqual([...expected].sort());
+
+    for (const sets of [[], [set('sq', 100, 5)], [set('unknown', 10, 10)]]) {
+      const out = volumeByCategory(sets, exercises);
+      expect(Object.keys(out).sort()).toEqual([...expected].sort());
+      for (const c of expected) {
+        expect(Number.isFinite(out[c as keyof typeof out])).toBe(true);
+      }
+      expect(Number.isFinite(lowerBodyVolume(out))).toBe(true);
+    }
+  });
+
+  it('セットが空なら全カテゴリが 0', () => {
+    const out = volumeByCategory([], exercises);
+    expect(out).toEqual({
+      quad: 0, hamstring: 0, glute: 0, calf: 0,
+      upper_push: 0, upper_pull: 0, core: 0, full: 0, other: 0,
+    });
+    expect(lowerBodyVolume(out)).toBe(0);
   });
 });
 

@@ -55,7 +55,11 @@ sw.addEventListener('fetch', (e) => {
     fetch(req)
       .then((res) => {
         const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy));
+        // キャッシュへの書き込みは respondWith にも waitUntil にも紐付いて
+        // いない投げっぱなしの Promise。容量超過などで reject すると毎回
+        // unhandled rejection になるため、ここで握りつぶす。
+        // 書き込みに失敗してもレスポンス自体は返せるので、アプリは止めない。
+        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
         return res;
       })
       .catch(() =>
